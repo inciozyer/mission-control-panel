@@ -1,5 +1,7 @@
 # Mission Control Panel
 
+**English** | [Türkçe](README.tr.md)
+
 Real-time, map-based command & control dashboard for tracking units, UAVs and detected
 targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 
@@ -124,12 +126,20 @@ Load test (backend running): `cd backend && python scripts/load_test.py --client
 Results and the bug it found: [docs/load-test.md](docs/load-test.md).
 
 ## Roadmap
-- [x] Phase 0: Skeleton, Docker Compose, CI
-- [x] Phase 1: Live map with simulated tracks over WebSocket
-- [x] Phase 2: Persistence (PostGIS), Redis bus and event log
-- [x] Phase 3: Authentication, roles and mission planning (MVP)
-- [x] Phase 4: Mission replay, geofence alerts, end-to-end and load tests
-- [ ] Phase 5: Integration with the YOLO + Kalman tracker
+
+The project was built in small, shippable phases. Each phase ends with passing tests and a
+git tag.
+
+| Phase | Status | What it delivers |
+|-------|--------|------------------|
+| 0. Skeleton | Done | Monorepo layout, FastAPI + React/Vite apps, Docker Compose, CI (lint, tests, build) |
+| 1. Live map | Done | Track message schema v1, scenario simulator over Ankara, `/ws/live` stream, Leaflet map with affiliation symbols, trails and smooth movement |
+| 2. Persistence and events | Done | PostgreSQL/PostGIS with Alembic, Redis Pub/Sub bus, recorder, rule-based event log (new / lost / detected / proximity), spatial queries and track history |
+| 3. MVP: users and missions | Done | JWT login with Argon2, roles operator / commander / admin, mission planning on the map, approval workflow with the four-eyes principle, admin panel |
+| 4. Replay and area alerts | Done | Restricted areas (geofences) and mission zone alerts, replay of the recorded picture, Playwright end-to-end tests, WebSocket load test (1,000 clients) |
+| 5. Real tracker integration | Planned | Ingest live tracks from a YOLO + Kalman drone tracker through the versioned message schema, converting image detections to map coordinates |
+
+Design decisions are recorded as [ADRs](docs/adr/).
 
 ## License
 MIT
