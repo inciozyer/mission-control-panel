@@ -1,0 +1,54 @@
+{
+  "name": "ankara_demo",
+  "description": "Synthetic demo over Ankara: 3 friendly UAVs on patrol, 4 ground units, 3 targets (T-02 has periodic sensor gaps).",
+  "entities": [
+    {
+      "id": "uav-01", "kind": "uav", "affiliation": "friend", "callsign": "KARTAL-1",
+      "speed_mps": 38, "alt_m": 1500, "behavior": "patrol", "loop": true,
+      "waypoints": [[39.985, 32.760], [39.985, 32.930], [39.900, 32.930], [39.900, 32.760]]
+    },
+    {
+      "id": "uav-02", "kind": "uav", "affiliation": "friend", "callsign": "SAHIN-2",
+      "speed_mps": 32, "alt_m": 1200, "behavior": "patrol", "loop": true,
+      "waypoints": [[39.880, 32.800], [39.940, 32.880], [39.880, 32.960], [39.820, 32.880]]
+    },
+    {
+      "id": "uav-03", "kind": "uav", "affiliation": "friend", "callsign": "DOGAN-3",
+      "speed_mps": 45, "alt_m": 2400, "behavior": "patrol", "loop": true,
+      "waypoints": [[40.030, 32.650], [40.030, 33.050], [39.800, 33.050], [39.800, 32.650]]
+    },
+    {
+      "id": "unit-01", "kind": "unit", "affiliation": "friend", "callsign": "ALFA-1",
+      "speed_mps": 9, "behavior": "patrol", "loop": false,
+      "waypoints": [[39.9208, 32.8541], [39.9420, 32.8160], [39.9560, 32.7700]]
+    },
+    {
+      "id": "unit-02", "kind": "unit", "affiliation": "friend", "callsign": "BRAVO-2",
+      "speed_mps": 7, "behavior": "patrol", "loop": false,
+      "waypoints": [[39.9050, 32.8600], [39.8750, 32.8700], [39.8550, 32.9000]]
+    },
+    {
+      "id": "unit-03", "kind": "unit", "affiliation": "friend", "callsign": "CHARLIE-3",
+      "speed_mps": 11, "behavior": "patrol", "loop": true,
+      "waypoints": [[39.9400, 32.8900], [39.9550, 32.9150], [39.9400, 32.9350], [39.9280, 32.9100]]
+    },
+    {
+      "id": "unit-04", "kind": "unit", "affiliation": "friend", "callsign": "DELTA-4",
+      "speed_mps": 6, "behavior": "patrol", "loop": false,
+      "waypoints": [[39.8900, 32.7700], [39.9100, 32.7400], [39.9300, 32.7250]]
+    },
+    {
+      "id": "tgt-01", "kind": "target", "affiliation": "hostile", "callsign": "T-01",
+      "speed_mps": 5, "behavior": "wander", "origin": [39.9420, 32.9120], "radius_m": 1200
+    },
+    {
+      "id": "tgt-02", "kind": "target", "affiliation": "unknown", "callsign": "T-02",
+      "speed_mps": 3, "behavior": "wander", "origin": [39.8650, 32.7900], "radius_m": 1800,
+      "dropout": {"every_s": 180, "duration_s": 25, "offset_s": 60}
+    },
+    {
+      "id": "tgt-03", "kind": "target", "affiliation": "hostile", "callsign": "T-03",
+      "speed_mps": 8, "behavior": "wander", "origin": [39.9950, 32.7700], "radius_m": 3000
+    }
+  ]
+}

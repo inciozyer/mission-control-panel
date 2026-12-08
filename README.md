@@ -1,0 +1,135 @@
+# Mission Control Panel
+
+Real-time, map-based command & control dashboard for tracking units, UAVs and detected
+targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
+
+> **Status:** Phase 4 complete (replay, geofence alerts, end-to-end and load tests). See the [roadmap](#roadmap).
+
+<!-- ![Live demo](docs/images/demo.gif)  Added at the end of Phase 1 -->
+
+## Highlights
+- Live tracks streamed over WebSocket (`/ws/live`): snapshot on connect, then one batch per tick
+- Scenario-driven simulator: UAVs on patrol routes, ground units, wandering targets over Ankara
+- Map symbols coloured by affiliation (friend / hostile / unknown), heading, trails, smooth movement
+- Producers and consumers decoupled by a `MessageBus` interface, in-memory or Redis Pub/Sub ([ADR 0002](docs/adr/0002-message-bus-abstraction.md))
+- Tracks, position history and events stored in PostgreSQL/PostGIS with Alembic migrations ([ADR 0003](docs/adr/0003-postgis-persistence-and-event-rules.md))
+- Event log driven by rules: new / lost / reacquired tracks, UAV target detection, hostile proximity alerts with hysteresis
+- Spatial API: tracks within a radius (`ST_DWithin` on geography), per-track position history
+- Login with JWT and Argon2-hashed passwords; roles **operator / commander / admin** ([ADR 0004](docs/adr/0004-authentication-and-mission-workflow.md))
+- Mission planning on the map: draw a waypoint route and an operation zone, assign a UAV or unit
+- Approval workflow: draft -> awaiting approval -> approved -> active -> completed, with rejection
+  reasons, abort, and the four-eyes principle (nobody approves their own mission)
+- Admin panel for users and roles; every mission change appears live for all users and in the event log
+- Restricted areas (geofences): commanders draw them on the map; any track entering one raises an
+  alert, critical for hostile tracks, with debouncing so border hovering does not flood the log
+- Mission zone monitoring: the asset of an active mission leaving its zone raises a warning
+- Replay: play back the last 5 to 60 minutes or a whole mission at 1x / 4x / 16x, with the
+  event log following the playback time ([ADR 0005](docs/adr/0005-area-rules-replay-and-live-fan-out.md))
+- Tested end to end with Playwright (two browsers: plan, review, live update) and load tested
+  with 1,000 concurrent WebSocket clients ([results](docs/load-test.md))
+
+![Restricted area alert](docs/images/geofence-alert.png)
+![Replay](docs/images/replay.png)
+
+### Planned
+- Pluggable ingestion: simulator today, a YOLO + Kalman tracker via a versioned message schema
+
+## Quick start
+
+Requirements: Docker Desktop (or Docker Engine with Compose).
+
+```bash
+git clone <repo-url> mission-control-panel
+cd mission-control-panel
+cp .env.example .env
+docker compose up --build
+```
+
+- Frontend: http://localhost:5173 (demo users below)
+- API docs (Swagger): http://localhost:8000/docs
+- Health check: http://localhost:8000/api/v1/health
+- Latest tracks: http://localhost:8000/api/v1/tracks
+- Event log: http://localhost:8000/api/v1/events
+- Nearby tracks: http://localhost:8000/api/v1/tracks/near?lat=39.92&lon=32.85&radius_m=5000
+- Track history: http://localhost:8000/api/v1/tracks/uav-01/history?minutes=10
+- Replay data (last 15 min): http://localhost:8000/api/v1/replay
+- Restricted areas: http://localhost:8000/api/v1/geofences
+- Live stream: `ws://localhost:8000/ws/live`
+
+### Demo users
+
+Created automatically on first start in development (`SEED_DEMO_USERS=true`):
+
+| Username    | Password       | Can do                                              |
+|-------------|----------------|-----------------------------------------------------|
+| `operator`  | `operator123`  | View the picture, plan missions, submit them        |
+| `commander` | `commander123` | Everything above + approve / reject / activate / abort |
+| `admin`     | `admin123`     | Everything above + manage users and roles           |
+
+Try it: plan a mission as `operator`, then open a private window, sign in as `commander`
+and approve it; the operator's screen updates live. The demo restricted area *R-1* sits on the
+patrol area of hostile target T-03, so critical alerts appear within the first minutes; press
+**Replay** in the top bar to watch them again.
+
+## Local development (infrastructure in Docker, apps on the host)
+
+```bash
+# PostgreSQL/PostGIS and Redis
+docker compose up -d db redis
+
+# Backend
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # Windows (PowerShell); on Linux/macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+alembic upgrade head             # create / update the database tables
+uvicorn app.main:app --reload
+
+# Frontend (second terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+No Docker at hand? `BUS_BACKEND=memory PERSISTENCE_ENABLED=false uvicorn app.main:app` runs
+everything in memory (no history endpoints).
+
+## Project structure
+
+```text
+backend/     FastAPI service (REST + WebSocket)
+frontend/    React + Vite + Leaflet UI
+simulator/   Synthetic unit / UAV / target generator
+sdk/python/  Client for publishing tracks from external trackers
+docs/        Architecture notes, ADRs, images
+```
+
+## Testing
+
+```bash
+cd backend && pytest          # database/Redis tests are skipped when Docker is not running
+cd frontend && npm test       # unit tests (Vitest)
+```
+
+End-to-end tests drive a real browser against the running stack (backend on port 8000 with
+Docker services up; the Vite dev server is started automatically if needed):
+
+```bash
+cd frontend
+npx playwright install chromium   # once
+npm run e2e
+```
+
+Load test (backend running): `cd backend && python scripts/load_test.py --clients 500`.
+Results and the bug it found: [docs/load-test.md](docs/load-test.md).
+
+## Roadmap
+- [x] Phase 0: Skeleton, Docker Compose, CI
+- [x] Phase 1: Live map with simulated tracks over WebSocket
+- [x] Phase 2: Persistence (PostGIS), Redis bus and event log
+- [x] Phase 3: Authentication, roles and mission planning (MVP)
+- [x] Phase 4: Mission replay, geofence alerts, end-to-end and load tests
+- [ ] Phase 5: Integration with the YOLO + Kalman tracker
+
+## License
+MIT

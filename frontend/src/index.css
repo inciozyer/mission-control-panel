@@ -1,0 +1,811 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0f14;
+  --panel: #121821;
+  --border: #1f2a37;
+  --text: #e5edf5;
+  --muted: #8a98a8;
+  --ok: #22c55e;
+  --warn: #eab308;
+  --bad: #ef4444;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  height: 48px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  min-height: 0;
+}
+
+.map {
+  height: 100%;
+  width: 100%;
+}
+
+/* Turns light OSM tiles into a dark, low-contrast basemap so track symbols stand out. */
+.basemap--darkened {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.4);
+}
+
+/* Dark background while map tiles load, so the light default never flashes. */
+.leaflet-container {
+  background: var(--bg);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+.sidebar__tracks {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 12px;
+  overflow-y: auto;
+}
+
+.sidebar__events {
+  flex: 0 0 40%;
+  min-height: 0;
+  padding: 0 16px 12px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin: 16px 0 8px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.health {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.health__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.health--online .health__dot {
+  background: var(--ok);
+}
+
+.health--offline .health__dot {
+  background: var(--bad);
+}
+
+.topbar__status {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* Track symbols on the map */
+.track-marker {
+  background: none;
+  border: none;
+}
+
+.track-icon {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  color: var(--track-color);
+}
+
+.track-icon svg {
+  overflow: visible;
+  fill: color-mix(in srgb, var(--track-color) 35%, transparent);
+  stroke: var(--track-color);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
+}
+
+.track-icon--selected svg {
+  fill: color-mix(in srgb, var(--track-color) 70%, transparent);
+  stroke: #fff;
+}
+
+.track-icon__label {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--text);
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  pointer-events: none;
+}
+
+/* Sidebar track list */
+.count {
+  margin-left: 4px;
+  color: var(--text);
+}
+
+.track-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-row:hover {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.track-row--selected {
+  border-color: var(--border);
+  background: rgb(74 163 255 / 0.12);
+}
+
+.track-row__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.track-row__callsign {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.track-row__meta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selected track details */
+.details {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.details__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.details__header h2 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.details__close {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.details dl {
+  margin: 10px 0 0;
+}
+
+.details__row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.details__row dt {
+  color: var(--muted);
+}
+
+.details__row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lost tracks: faded on the map and tagged in the list */
+.track-icon--lost {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.track-row--lost .track-row__callsign {
+  color: var(--muted);
+}
+
+.tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.tag--lost {
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+}
+
+/* Event log */
+.event-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.event-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 6px;
+  border: none;
+  border-left: 2px solid var(--severity-color, var(--muted));
+  border-radius: 0 4px 4px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-row + .event-row,
+.event-log li + li {
+  margin-top: 2px;
+}
+
+.event-row:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.event-row:disabled {
+  cursor: default;
+}
+
+.event-row--info {
+  --severity-color: var(--muted);
+}
+
+.event-row--warning {
+  --severity-color: var(--warn);
+}
+
+.event-row--critical {
+  --severity-color: var(--bad);
+  background: rgb(239 68 68 / 0.08);
+}
+
+.event-row__time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-row__severity {
+  color: var(--severity-color);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- Forms and buttons ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field input,
+.field textarea,
+.field select,
+.users__table select {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  outline: 2px solid rgb(74 163 255 / 0.5);
+  outline-offset: 0;
+}
+
+.btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  border-color: #2f6fb3;
+  background: #1d4f86;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: #2563a8;
+}
+
+.btn--danger {
+  border-color: #8a2f2f;
+  background: #5c1f1f;
+}
+
+.btn--ghost {
+  background: none;
+  color: var(--muted);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.btn--small {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.btn--block {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.form-error {
+  margin: 8px 0;
+  color: #fca5a5;
+  font-size: 12px;
+}
+
+.hint-list {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--warn);
+  font-size: 12px;
+}
+
+/* ---------- Login ---------- */
+.login {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background:
+    radial-gradient(circle at 30% 20%, rgb(74 163 255 / 0.08), transparent 40%),
+    var(--bg);
+}
+
+.login__card {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.login__title {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.login__demo {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.login__demo-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- User badge and roles ---------- */
+.user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.role {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid currentcolor;
+}
+
+.role--operator {
+  color: #93c5fd;
+}
+
+.role--commander {
+  color: #fcd34d;
+}
+
+.role--admin {
+  color: #f9a8d4;
+}
+
+/* ---------- Sidebar tabs ---------- */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs__tab {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected='true'] {
+  border-bottom-color: #4aa3ff;
+  color: var(--text);
+}
+
+/* ---------- Missions ---------- */
+.mission-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mission-list li + li {
+  margin-top: 4px;
+}
+
+.mission-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mission-row:hover {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.mission-row__name {
+  font-weight: 600;
+}
+
+.status {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--status-color) 18%, transparent);
+  color: var(--status-color);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mission-details .status {
+  display: inline-block;
+  margin-top: 8px;
+}
+
+.mission-details__text,
+.mission-details__note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.mission-details__note {
+  color: var(--warn);
+  font-style: italic;
+}
+
+.planner h2 {
+  margin: 12px 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.draw-tools {
+  margin: 4px 0 8px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.segmented {
+  display: flex;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  flex: 1;
+  padding: 6px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: #1d4f86;
+  color: var(--text);
+}
+
+.map--drawing {
+  cursor: crosshair;
+}
+
+.leaflet-tooltip.waypoint-label {
+  padding: 0 4px;
+  border: none;
+  background: rgb(11 15 20 / 0.85);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.leaflet-tooltip.waypoint-label::before {
+  display: none;
+}
+
+/* ---------- Users (admin) ---------- */
+.users h2 {
+  margin: 12px 0 8px;
+}
+
+.users__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.users__table th {
+  padding: 4px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.users__table td {
+  padding: 6px 4px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.users__table .is-inactive {
+  opacity: 0.5;
+}
+
+/* ---------- Restricted areas ---------- */
+.map--drawing-fence {
+  cursor: crosshair;
+}
+
+.geofence-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.geofence-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid #ef4444;
+  padding-left: 8px;
+}
+
+.geofence-row--inactive {
+  border-left-color: #6b7280;
+  opacity: 0.7;
+}
+
+.geofence-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.geofence-row__name {
+  font-weight: 600;
+}
+
+/* ---------- Replay ---------- */
+.map-area {
+  position: relative;
+  min-height: 0;
+}
+
+.replay-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 1000;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgb(17 23 31 / 0.94);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+.replay-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.replay-bar__speed {
+  margin-top: 0;
+  width: 120px;
+}
+
+.replay-bar__speed button {
+  padding: 3px;
+}
+
+.replay-bar__play {
+  min-width: 64px;
+}
+
+.replay-bar__time {
+  font-family: ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.replay-bar__label {
+  margin-left: auto;
+  color: #f5c84b;
+  font-weight: 600;
+}
+
+.replay-bar__slider {
+  width: 100%;
+  margin: 8px 0;
+  accent-color: #f5c84b;
+}
+
+.replay-bar select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.health--replay .health__dot {
+  background: #f5c84b;
+}
