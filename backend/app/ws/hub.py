@@ -10,12 +10,19 @@ of Redis connections no longer depends on the number of clients.
 import asyncio
 import logging
 
-from app.bus import EVENTS_TOPIC, GEOFENCES_TOPIC, MISSIONS_TOPIC, TRACKS_TOPIC, MessageBus
+from app.bus import (
+    EVENTS_TOPIC,
+    GEOFENCES_TOPIC,
+    MISSIONS_TOPIC,
+    SENSORS_TOPIC,
+    TRACKS_TOPIC,
+    MessageBus,
+)
 from app.schemas.event import Event, EventMessage
 
 logger = logging.getLogger(__name__)
 
-LIVE_TOPICS = (TRACKS_TOPIC, EVENTS_TOPIC, MISSIONS_TOPIC, GEOFENCES_TOPIC)
+LIVE_TOPICS = (TRACKS_TOPIC, EVENTS_TOPIC, MISSIONS_TOPIC, GEOFENCES_TOPIC, SENSORS_TOPIC)
 
 
 class LiveHub:

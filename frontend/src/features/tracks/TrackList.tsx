@@ -1,5 +1,5 @@
 import { useNow } from '../live/useNow'
-import { isStale, useTrackStore } from './trackStore'
+import { isExpired, isStale, useTrackStore } from './trackStore'
 import { AFFILIATION_COLORS, KIND_LABELS, mpsToKmh } from './symbols'
 import type { Track, TrackKind } from './types'
 
@@ -11,7 +11,7 @@ export function TrackList() {
   const select = useTrackStore((state) => state.select)
   const seenAt = useTrackStore((state) => state.seenAt)
   const now = useNow()
-  const all = Object.values(tracks)
+  const all = Object.values(tracks).filter((t) => !isExpired(t, seenAt[t.id], now))
 
   if (all.length === 0) {
     return <p className="muted">Waiting for live tracks…</p>
@@ -72,6 +72,11 @@ function TrackRow({
         aria-hidden="true"
       />
       <span className="track-row__callsign">{track.callsign}</span>
+      {track.source !== 'simulator' && (
+        <span className="tag tag--sensor" title={`Reported by ${track.source}`}>
+          CAM
+        </span>
+      )}
       <span className="track-row__meta">
         {lost ? (
           <span className="tag tag--lost">LOST</span>

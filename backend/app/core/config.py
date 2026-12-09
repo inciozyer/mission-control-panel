@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.core.security import DEV_JWT_SECRET
+from app.core.security import DEV_INGEST_KEY, DEV_JWT_SECRET
 
 
 class Settings(BaseSettings):
@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # Authentication. The default secret only works in development (checked at startup).
     jwt_secret: str = DEV_JWT_SECRET
+    # Keys external trackers present on /ws/ingest (X-API-Key header or ?key=).
+    ingest_api_keys: list[str] = [DEV_INGEST_KEY]
     jwt_expire_minutes: int = Field(default=8 * 60, gt=0)
     # Create operator / commander / admin demo accounts when the users table is empty.
     seed_demo_users: bool = True
@@ -38,6 +40,8 @@ class Settings(BaseSettings):
     track_lost_after_s: float = Field(default=10.0, gt=0)
     detection_range_m: float = Field(default=2_000.0, gt=0)
     proximity_alert_m: float = Field(default=1_500.0, gt=0)
+    # Tracks from external trackers disappear this long after their last update.
+    external_track_retention_s: float = Field(default=120.0, gt=0)
     # Position reports needed on the other side of a border before an area event fires.
     zone_confirm_updates: int = Field(default=2, ge=1, le=20)
 

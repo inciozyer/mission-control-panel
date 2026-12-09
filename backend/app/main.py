@@ -16,10 +16,11 @@ from app.bus import InMemoryBus, MessageBus
 from app.bus.redis import RedisBus
 from app.core import log_redaction
 from app.core.config import Settings, get_settings
-from app.core.security import DEV_JWT_SECRET
+from app.core.security import DEV_INGEST_KEY, DEV_JWT_SECRET
 from app.db.session import create_engine, create_sessionmaker
 from app.services.event_engine import EventEngine, EventRules
 from app.services.geofences import seed_demo_geofence
+from app.services.ingest import SensorStore
 from app.services.recorder import run_recorder
 from app.services.simulator import Simulator, load_scenario
 from app.services.track_store import TrackStore
@@ -27,6 +28,7 @@ from app.services.track_updater import RecentEvents, keep_recent_events, keep_st
 from app.services.users import seed_demo_users
 from app.services.zone_monitor import ZoneMonitor
 from app.ws.hub import LiveHub
+from app.ws.ingest import router as ingest_ws_router
 from app.ws.live import router as ws_router
 
 logger = logging.getLogger(__name__)
@@ -70,6 +72,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if settings.environment != "development" and settings.jwt_secret == DEV_JWT_SECRET:
         raise RuntimeError("Set JWT_SECRET to a long random value outside development")
+    if settings.environment != "development" and DEV_INGEST_KEY in settings.ingest_api_keys:
+        raise RuntimeError("Set INGEST_API_KEYS to your own keys outside development")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -86,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.track_store = TrackStore()
             app.state.recent_events = RecentEvents()
             app.state.live_hub = LiveHub()
+            app.state.sensor_store = SensorStore()
 
             rules = EventRules(
                 lost_after_s=settings.track_lost_after_s,
@@ -93,7 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 proximity_alert_m=settings.proximity_alert_m,
             )
             jobs: list[Coroutine[Any, Any, None]] = [
-                keep_store_updated(bus, app.state.track_store),
+                keep_store_updated(bus, app.state.track_store, settings.external_track_retention_s),
                 keep_recent_events(bus, app.state.recent_events),
                 app.state.live_hub.run(bus),
                 EventEngine(rules).run(bus),
@@ -121,7 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         await task
 
     log_redaction.install()
-    app = FastAPI(title=settings.app_name, version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version="0.6.0", lifespan=lifespan)
     app.state.settings = settings
     app.add_middleware(
         CORSMiddleware,
@@ -132,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(api_router)
     app.include_router(ws_router)
+    app.include_router(ingest_ws_router)
     return app
 
 

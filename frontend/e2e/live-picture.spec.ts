@@ -14,8 +14,8 @@ test('wrong password is refused', async ({ page }) => {
 test('operator sees live tracks, events and restricted areas', async ({ page }) => {
   await signIn(page, 'operator')
 
-  // Ten simulated entities: UAVs, ground units and targets.
-  await expect(page.locator('.track-marker')).toHaveCount(10)
+  // Ten simulated entities (UAVs, ground units, targets), plus any camera tracks.
+  await expect.poll(() => page.locator('.track-marker').count()).toBeGreaterThanOrEqual(10)
   await expect(page.locator('.event-row').first()).toBeVisible()
   await expect(page.locator('path.geofence').first()).toBeVisible()
 

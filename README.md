@@ -5,7 +5,7 @@
 Real-time, map-based command & control dashboard for tracking units, UAVs and detected
 targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 
-> **Status:** Phase 4 complete (replay, geofence alerts, end-to-end and load tests). See the [roadmap](#roadmap).
+> **Status:** All planned phases complete, including live tracks from a YOLO + Kalman drone tracker. See the [roadmap](#roadmap).
 
 <!-- ![Live demo](docs/images/demo.gif)  Added at the end of Phase 1 -->
 
@@ -30,11 +30,13 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 - Tested end to end with Playwright (two browsers: plan, review, live update) and load tested
   with 1,000 concurrent WebSocket clients ([results](docs/load-test.md))
 
+- Real sensor input: a YOLO + Kalman drone video tracker streams its tracks to `/ws/ingest`
+  (API key, acknowledged batches); a small Python SDK projects image boxes to latitude/longitude
+  from the camera pose and shows the camera footprint on the map ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
+
 ![Restricted area alert](docs/images/geofence-alert.png)
 ![Replay](docs/images/replay.png)
-
-### Planned
-- Pluggable ingestion: simulator today, a YOLO + Kalman tracker via a versioned message schema
+![Tracks from a drone camera](docs/images/camera-tracks.png)
 
 ## Quick start
 
@@ -57,6 +59,18 @@ docker compose up --build
 - Replay data (last 15 min): http://localhost:8000/api/v1/replay
 - Restricted areas: http://localhost:8000/api/v1/geofences
 - Live stream: `ws://localhost:8000/ws/live`
+- Tracker input: `ws://localhost:8000/ws/ingest` (header `X-API-Key: dev-ingest-key` in development)
+
+### Feed tracks from a camera
+
+```bash
+pip install -e sdk/python
+python -m c2_client.demo            # synthetic drone camera, no YOLO needed
+```
+
+A real tracker sends its confirmed tracks with a few lines of code; see the
+[SDK README](sdk/python/README.md). Camera tracks are tagged **CAM** and the camera's ground
+footprint is drawn in cyan.
 
 ### Demo users
 
@@ -102,7 +116,7 @@ everything in memory (no history endpoints).
 backend/     FastAPI service (REST + WebSocket)
 frontend/    React + Vite + Leaflet UI
 simulator/   Synthetic unit / UAV / target generator
-sdk/python/  Client for publishing tracks from external trackers
+sdk/python/  c2-client: GeoProjector + sender for external trackers
 docs/        Architecture notes, ADRs, images
 ```
 
@@ -111,6 +125,7 @@ docs/        Architecture notes, ADRs, images
 ```bash
 cd backend && pytest          # database/Redis tests are skipped when Docker is not running
 cd frontend && npm test       # unit tests (Vitest)
+cd sdk/python && pytest       # tracker SDK
 ```
 
 End-to-end tests drive a real browser against the running stack (backend on port 8000 with
@@ -137,7 +152,7 @@ git tag.
 | 2. Persistence and events | Done | PostgreSQL/PostGIS with Alembic, Redis Pub/Sub bus, recorder, rule-based event log (new / lost / detected / proximity), spatial queries and track history |
 | 3. MVP: users and missions | Done | JWT login with Argon2, roles operator / commander / admin, mission planning on the map, approval workflow with the four-eyes principle, admin panel |
 | 4. Replay and area alerts | Done | Restricted areas (geofences) and mission zone alerts, replay of the recorded picture, Playwright end-to-end tests, WebSocket load test (1,000 clients) |
-| 5. Real tracker integration | Planned | Ingest live tracks from a YOLO + Kalman drone tracker through the versioned message schema, converting image detections to map coordinates |
+| 5. Real tracker integration | Done | Ingest live tracks from a YOLO + Kalman drone tracker through the versioned message schema, converting image detections to map coordinates |
 
 Design decisions are recorded as [ADRs](docs/adr/).
 

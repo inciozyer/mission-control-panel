@@ -809,3 +809,10 @@ body,
 .health--replay .health__dot {
   background: #f5c84b;
 }
+
+/* ---------- Sensors (external trackers) ---------- */
+.tag--sensor {
+  margin-left: 4px;
+  border: 1px solid rgb(34 211 238 / 0.5);
+  color: #22d3ee;
+}

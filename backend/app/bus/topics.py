@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.schemas.event import Event
 from app.schemas.geofence import GeofenceChange
+from app.schemas.ingest import SensorMessage
 from app.schemas.mission import MissionChange
 from app.schemas.track import TrackBatch
 
@@ -15,10 +16,12 @@ TRACKS_TOPIC = "tracks"
 EVENTS_TOPIC = "events"
 MISSIONS_TOPIC = "missions"
 GEOFENCES_TOPIC = "geofences"
+SENSORS_TOPIC = "sensors"
 
 TOPIC_MODELS: dict[str, type[BaseModel]] = {
     TRACKS_TOPIC: TrackBatch,
     EVENTS_TOPIC: Event,
     MISSIONS_TOPIC: MissionChange,
     GEOFENCES_TOPIC: GeofenceChange,
+    SENSORS_TOPIC: SensorMessage,
 }

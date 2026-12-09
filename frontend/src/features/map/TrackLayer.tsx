@@ -2,7 +2,7 @@ import L from 'leaflet'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { Marker, Polyline } from 'react-leaflet'
 import { useNow } from '../live/useNow'
-import { isStale, useTrackStore } from '../tracks/trackStore'
+import { isExpired, isStale, useTrackStore } from '../tracks/trackStore'
 import { AFFILIATION_COLORS, trackIconHtml } from '../tracks/symbols'
 import type { LatLon, Track } from '../tracks/types'
 
@@ -15,10 +15,11 @@ export function TrackLayer() {
   const selectedId = useTrackStore((state) => state.selectedId)
   const seenAt = useTrackStore((state) => state.seenAt)
   const now = useNow()
+  const shown = Object.values(tracks).filter((t) => !isExpired(t, seenAt[t.id], now))
 
   return (
     <>
-      {Object.values(tracks).map((track) => (
+      {shown.map((track) => (
         <Polyline
           key={`trail-${track.id}`}
           positions={trails[track.id] ?? []}
@@ -31,7 +32,7 @@ export function TrackLayer() {
           interactive={false}
         />
       ))}
-      {Object.values(tracks).map((track) => (
+      {shown.map((track) => (
         <TrackMarker
           key={track.id}
           track={track}

@@ -6,6 +6,7 @@ import { useGeofenceStore } from '../geofences/geofenceStore'
 import { useEventStore } from '../events/eventStore'
 import { missionsApi } from '../missions/api'
 import { useMissionStore } from '../missions/missionStore'
+import { fetchSensors, useSensorStore } from '../sensors/sensorStore'
 import { useTrackStore } from '../tracks/trackStore'
 import type { LiveMessage } from '../tracks/types'
 import { connectLive, liveUrl } from './liveSocket'
@@ -20,6 +21,7 @@ export function useLiveTracks() {
     const addEvents = useEventStore.getState().add
     const missions = useMissionStore.getState()
     const geofences = useGeofenceStore.getState()
+    const sensors = useSensorStore.getState()
 
     const loadHistory = () => {
       // On every (re)connect: catch up on events and missions changed while we were away.
@@ -33,6 +35,9 @@ export function useLiveTracks() {
       geofencesApi
         .list()
         .then(geofences.setAll)
+        .catch((error: unknown) => console.warn(error))
+      fetchSensors()
+        .then(sensors.setAll)
         .catch((error: unknown) => console.warn(error))
     }
 
@@ -49,6 +54,8 @@ export function useLiveTracks() {
             .then(missions.upsert)
             .catch((error: unknown) => console.warn(error))
         }
+      } else if (message.type === 'sensor') {
+        sensors.update(message.sensor)
       } else if (message.type === 'geofence') {
         if (message.change === 'delete') geofences.remove(message.geofence.id)
         else geofences.upsert(message.geofence)

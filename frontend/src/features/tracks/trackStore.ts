@@ -48,6 +48,14 @@ export function isStale(seenAt: number | undefined, now: number): boolean {
   return seenAt !== undefined && now - seenAt > STALE_AFTER_MS
 }
 
+/** Tracks from external trackers are hidden this long after their last update (as on the server). */
+export const EXTERNAL_RETENTION_MS = 120_000
+
+/** Simulated tracks stay (shown as lost); camera tracks disappear once they are long gone. */
+export function isExpired(track: Track, seenAt: number | undefined, now: number): boolean {
+  return track.source !== 'simulator' && seenAt !== undefined && now - seenAt > EXTERNAL_RETENTION_MS
+}
+
 export const useTrackStore = create<TrackState>()((set) => ({
   tracks: {},
   trails: {},

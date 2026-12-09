@@ -1,4 +1,5 @@
 from collections import deque
+from datetime import UTC, datetime, timedelta
 
 from app.bus import EVENTS_TOPIC, TRACKS_TOPIC, MessageBus
 from app.schemas.event import Event
@@ -26,11 +27,14 @@ class RecentEvents:
         return [e for _, e in zip(range(limit), newest_first, strict=False)]
 
 
-async def keep_store_updated(bus: MessageBus, store: TrackStore) -> None:
+async def keep_store_updated(
+    bus: MessageBus, store: TrackStore, external_retention_s: float = 120.0
+) -> None:
     """Bus consumer that keeps the latest state of each track. Runs until cancelled."""
     async for message in bus.subscribe(TRACKS_TOPIC):
         if isinstance(message, TrackBatch):
             store.upsert_many(message.tracks)
+            store.prune_external(datetime.now(UTC) - timedelta(seconds=external_retention_s))
 
 
 async def keep_recent_events(bus: MessageBus, recent: RecentEvents) -> None:

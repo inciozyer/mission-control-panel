@@ -3,6 +3,7 @@ import { MapContainer, ScaleControl, TileLayer } from 'react-leaflet'
 import type { LatLngTuple } from 'leaflet'
 import { GeofenceLayer } from '../geofences/GeofenceLayer'
 import { MissionLayer } from '../missions/MissionLayer'
+import { SensorLayer } from '../sensors/SensorLayer'
 import { ReplayBar } from '../replay/ReplayBar'
 import { ReplayLayer } from '../replay/ReplayLayer'
 import { useReplayStore } from '../replay/replayStore'
@@ -27,6 +28,7 @@ export function MapView() {
       />
       <ScaleControl position="bottomleft" />
       <GeofenceLayer />
+      {!replay && <SensorLayer />}
       <MissionLayer />
       {replay ? <ReplayLayer /> : <TrackLayer />}
       {!replay && <FollowSelection />}

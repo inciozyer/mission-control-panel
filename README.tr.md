@@ -5,8 +5,8 @@
 Birlikleri, İHA'ları ve tespit edilen hedefleri gerçek zamanlı izlemek için harita tabanlı bir
 komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile geliştirildi.
 
-> **Durum:** Faz 4 tamamlandı (geçmişi oynatma, yasak bölge uyarıları, uçtan uca ve yük
-> testleri). Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
+> **Durum:** Planlanan tüm fazlar tamamlandı; YOLO + Kalman drone izleyicisinden gelen canlı
+> izler dahil. Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
 
 ## Öne çıkanlar
 - İzler WebSocket (`/ws/live`) üzerinden canlı akar: bağlanınca anlık durum (snapshot), sonra her
@@ -37,8 +37,14 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 - Playwright ile uçtan uca test (iki tarayıcı: planla, onaya gönder, canlı güncellemeyi gör) ve
   1.000 eşzamanlı WebSocket istemcisiyle yük testi ([sonuçlar](docs/load-test.md))
 
+- Gerçek sensör girişi: YOLO + Kalman tabanlı drone video izleyicisi izlerini `/ws/ingest`
+  adresine gönderir (API anahtarı, her paket onaylanır). Küçük bir Python SDK'sı görüntüdeki
+  kutuları kameranın konumuna göre enlem/boylama çevirir; kameranın gördüğü alan haritada
+  gösterilir ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
+
 ![Yasak bölge uyarısı](docs/images/geofence-alert.png)
 ![Geçmişi oynatma](docs/images/replay.png)
+![Drone kamerasından gelen izler](docs/images/camera-tracks.png)
 
 ## Hızlı başlangıç
 
@@ -55,6 +61,18 @@ docker compose up --build
 - API belgeleri (Swagger): http://localhost:8000/docs
 - Sağlık kontrolü: http://localhost:8000/api/v1/health
 - Canlı akış: `ws://localhost:8000/ws/live`
+- İzleyici girişi: `ws://localhost:8000/ws/ingest` (geliştirmede `X-API-Key: dev-ingest-key` başlığı)
+
+### Kameradan iz gönderme
+
+```bash
+pip install -e sdk/python
+python -m c2_client.demo            # sahte drone kamerası, YOLO gerekmez
+```
+
+Gerçek bir izleyici, onaylı izlerini birkaç satır kodla gönderir; bkz.
+[SDK README](sdk/python/README.md). Kameradan gelen izler **CAM** etiketiyle, kameranın
+gördüğü alan ise camgöbeği renkle çizilir.
 
 ### Demo kullanıcılar
 
@@ -97,7 +115,7 @@ npm run dev
 backend/     FastAPI servisi (REST + WebSocket)
 frontend/    React + Vite + Leaflet arayüzü
 simulator/   Sentetik birlik / İHA / hedef üreteci
-sdk/python/  Dış izleyicilerden iz göndermek için istemci
+sdk/python/  c2-client: GeoProjector ve dış izleyiciler için gönderici
 docs/        Mimari notlar, ADR'ler, görseller
 ```
 
@@ -106,6 +124,7 @@ docs/        Mimari notlar, ADR'ler, görseller
 ```bash
 cd backend && pytest          # Docker çalışmıyorsa veritabanı/Redis testleri atlanır
 cd frontend && npm test       # birim testleri (Vitest)
+cd sdk/python && pytest       # izleyici SDK'sı
 ```
 
 Uçtan uca testler gerçek bir tarayıcıyla çalışan sisteme bağlanır (backend 8000 portunda ve
@@ -132,7 +151,7 @@ testlerle ve bir git etiketiyle kapanır.
 | 2. Kalıcılık ve olaylar | Tamamlandı | Alembic ile PostgreSQL/PostGIS, Redis Pub/Sub, kayıt servisi, kural tabanlı olay günlüğü (yeni / kayıp / tespit / yakınlık), mekânsal sorgular ve iz geçmişi |
 | 3. MVP: kullanıcılar ve görevler | Tamamlandı | Argon2 ile JWT girişi, operatör / komutan / yönetici rolleri, haritada görev planlama, dört göz ilkeli onay akışı, yönetici paneli |
 | 4. Geçmişi oynatma ve bölge uyarıları | Tamamlandı | Yasak bölgeler ve görev bölgesi uyarıları, kayıtlı durumun yeniden oynatılması, Playwright uçtan uca testleri, WebSocket yük testi (1.000 istemci) |
-| 5. Gerçek izleyici entegrasyonu | Planlandı | YOLO + Kalman tabanlı drone izleyiciden gelen canlı izlerin sürümlü mesaj şemasıyla alınması; görüntüdeki tespitlerin harita koordinatına çevrilmesi |
+| 5. Gerçek izleyici entegrasyonu | Tamamlandı | YOLO + Kalman tabanlı drone izleyiciden gelen canlı izlerin sürümlü mesaj şemasıyla alınması; görüntüdeki tespitlerin harita koordinatına çevrilmesi |
 
 Tasarım kararları [ADR](docs/adr/) olarak kayıt altındadır.
 

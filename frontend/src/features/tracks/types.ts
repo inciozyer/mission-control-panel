@@ -1,5 +1,6 @@
 import type { GeofenceChangeMessage } from '../geofences/types'
 import type { MissionChangeMessage } from '../missions/types'
+import type { SensorMessage } from '../sensors/types'
 
 // Mirrors backend/app/schemas/track.py (schema_version 1).
 
@@ -30,6 +31,7 @@ export type LiveMessage =
   | { type: 'event'; event: LogEvent }
   | MissionChangeMessage
   | GeofenceChangeMessage
+  | SensorMessage
 
 // Mirrors backend/app/schemas/event.py. Named LogEvent to avoid clashing with DOM Event.
 export type EventType =

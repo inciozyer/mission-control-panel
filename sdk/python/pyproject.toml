@@ -1,0 +1,27 @@
+[project]
+name = "c2-client"
+version = "0.1.0"
+description = "Send tracks from a camera tracker (e.g. YOLO + Kalman) to the Mission Control Panel"
+requires-python = ">=3.10"
+dependencies = ["websockets>=14"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["c2_client*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]

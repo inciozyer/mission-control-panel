@@ -9,6 +9,7 @@ from app.schemas.auth import Principal, Role
 
 ALGORITHM = "HS256"
 DEV_JWT_SECRET = "dev-only-secret-change-me-in-production-0123456789"
+DEV_INGEST_KEY = "dev-ingest-key"
 
 _password_hash = PasswordHash.recommended()
 
