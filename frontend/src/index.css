@@ -213,6 +213,10 @@ body,
   background: rgb(74 163 255 / 0.12);
 }
 
+.track-row:has(.tag--sensor) {
+  grid-template-columns: 10px 1fr auto auto;
+}
+
 .track-row__dot {
   width: 8px;
   height: 8px;

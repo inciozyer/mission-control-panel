@@ -7,7 +7,7 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 
 > **Status:** All planned phases complete, including live tracks from a YOLO + Kalman drone tracker. See the [roadmap](#roadmap).
 
-<!-- ![Live demo](docs/images/demo.gif)  Added at the end of Phase 1 -->
+![Live demo](docs/images/demo.gif)
 
 ## Highlights
 - Live tracks streamed over WebSocket (`/ws/live`): snapshot on connect, then one batch per tick

@@ -8,6 +8,8 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 > **Durum:** Planlanan tüm fazlar tamamlandı; YOLO + Kalman drone izleyicisinden gelen canlı
 > izler dahil. Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
 
+![Canlı demo](docs/images/demo.gif)
+
 ## Öne çıkanlar
 - İzler WebSocket (`/ws/live`) üzerinden canlı akar: bağlanınca anlık durum (snapshot), sonra her
   güncellemede bir paket
