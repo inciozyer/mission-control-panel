@@ -64,6 +64,7 @@ Containers restart by themselves after a reboot.
 | `INGEST_API_KEYS` | `[]` | Keys for external trackers; empty = nobody can send tracks |
 | `DEMO_RESET_MINUTES` | `60` | How often visitors' missions and areas are cleared |
 | `HISTORY_RETENTION_HOURS` | `6` | Age at which recorded positions and events are deleted |
+| `AUDIT_RETENTION_DAYS` | `1` | Age at which security audit entries are deleted |
 | `LOGIN_RATE_PER_MINUTE` | `10` | Login attempts per address |
 | `API_RATE_PER_MINUTE` | `300` | API requests per address |
 

@@ -27,6 +27,10 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 - Mekânsal API: bir noktaya belirli mesafedeki izler (`ST_DWithin`), iz başına konum geçmişi
 - JWT ile giriş ve Argon2 ile saklanan şifreler; **operatör / komutan / yönetici** rolleri
   ([ADR 0004](docs/adr/0004-authentication-and-mission-workflow.md))
+- Kendiliğinden yenilenen ve istenince anında sonlandırılabilen oturumlar: 10 dakikalık erişim
+  anahtarı, `HttpOnly` çerezde her seferinde değişen yenileme anahtarı, kopya kullanım tespiti
+  ([ADR 0009](docs/adr/0009-sessions-and-security-audit.md))
+- Yöneticiler için güvenlik denetim kaydı: girişler, hatalı denemeler, rol ve hesap değişiklikleri
 - Harita üzerinde görev planlama: rota noktaları ve görev bölgesi çizme, İHA ya da birlik atama
 - Onay akışı: taslak -> onay bekliyor -> onaylandı -> aktif -> tamamlandı; ret gerekçesi, iptal
   ve dört göz ilkesi (kimse kendi görevini onaylayamaz)
@@ -107,9 +111,9 @@ Geliştirme ortamında ilk açılışta otomatik oluşturulur (`SEED_DEMO_USERS=
 |-------------|----------------|--------------------------------------------------------|
 | `operator`  | `operator123`  | Durumu izler, görev planlar ve onaya gönderir          |
 | `commander` | `commander123` | Yukarıdakiler + onaylar / reddeder / başlatır / iptal eder |
-| `admin`     | `admin123`     | Yukarıdakiler + kullanıcı ve rol yönetimi              |
+| `admin`     | `admin123`     | Yukarıdakiler + kullanıcı ve rol yönetimi, denetim kaydı |
 
-Deneyin: `operator` ile bir görev planlayın, gizli pencerede `commander` ile girip onaylayın;
+Deneyin: `operator` ile bir görev planlayın, gizli pencerede (aynı pencerenin sekmeleri tek oturumu paylaşır) `commander` ile girip onaylayın;
 operatörün ekranı canlı güncellenir. Demo yasak bölgesi *R-1*, düşman hedef T-03'ün dolaştığı
 alanın üzerindedir; ilk dakikalarda kritik uyarılar görünür. Üst bardaki **Replay** düğmesiyle
 bunları yeniden izleyebilirsiniz.
@@ -155,6 +159,15 @@ için `backend` klasöründe `python scripts/load_test.py --clients 200` çalı�
 - Linux'ta elle başlatılan backend için `uvicorn app.main:app --host 0.0.0.0` gerekir; aksi halde
   Prometheus konteyneri backend'e ulaşamaz.
 - Durdurmak için: `docker compose --profile monitoring stop prometheus grafana`.
+
+## Oturumlar ve denetim kaydı
+
+- Tarayıcı erişim anahtarını arka planda yeniler; canlı görüntü kopmaz. Süreler `.env.example`
+  içinde: `ACCESS_TOKEN_MINUTES`, `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS`.
+- Bir kullanıcının rolü, erişimi ya da şifresi değişince açık canlı bağlantıları dahil her yerdeki
+  oturumu kapanır.
+- Yöneticiler girişleri, hatalı denemeleri ve hesap değişikliklerini **Audit** sekmesinde ya da
+  `GET /api/v1/audit` adresinde görür. Kayıtlar `AUDIT_RETENTION_DAYS` (90) gün sonra silinir.
 
 ## Herkese açık demo kurulumu
 

@@ -6,14 +6,16 @@ import pytest
 from app.core.security import (
     InvalidTokenError,
     create_access_token,
-    decode_access_token,
     hash_password,
+    read_access_token,
     verify_password,
 )
 from app.schemas.auth import Principal, Role
 
 SECRET = "test-secret-that-is-long-enough-for-hs256-0123456789"
-USER = Principal(user_id="u1", username="ayse", display_name="Ayse", role=Role.COMMANDER)
+USER = Principal(
+    user_id="u1", username="ayse", display_name="Ayse", role=Role.COMMANDER, session_id="s1"
+)
 
 
 def test_passwords_are_hashed_and_verified() -> None:
@@ -28,7 +30,7 @@ def test_passwords_are_hashed_and_verified() -> None:
 def test_token_round_trip() -> None:
     token, expires_at = create_access_token(USER, SECRET, timedelta(minutes=5))
 
-    assert decode_access_token(token, SECRET) == USER
+    assert read_access_token(token, SECRET) == (USER, expires_at.replace(microsecond=0))
     assert expires_at > datetime.now(UTC)
 
 
@@ -47,7 +49,7 @@ def test_token_round_trip() -> None:
 )
 def test_invalid_tokens_are_rejected(token_factory: Callable[[], str]) -> None:
     with pytest.raises(InvalidTokenError):
-        decode_access_token(token_factory(), SECRET)
+        read_access_token(token_factory(), SECRET)
 
 
 def test_roles_are_ordered() -> None:

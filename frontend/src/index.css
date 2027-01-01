@@ -709,6 +709,54 @@ body,
   opacity: 0.5;
 }
 
+/* ---------- Security audit ---------- */
+.audit__controls {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.audit__controls select {
+  flex: 1;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.audit__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+}
+
+.audit__entry {
+  padding: 7px 8px;
+  border-left: 2px solid var(--severity-color);
+}
+
+.audit__entry + .audit__entry {
+  margin-top: 4px;
+}
+
+.audit__entry .muted {
+  font-size: 12px;
+}
+
+.audit__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audit__entry:not(.event-row--info) .audit__type {
+  color: var(--severity-color);
+}
+
 /* ---------- Restricted areas ---------- */
 .map--drawing-fence {
   cursor: crosshair;

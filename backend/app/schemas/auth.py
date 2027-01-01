@@ -26,6 +26,8 @@ class Principal(BaseModel):
     username: str
     display_name: str
     role: Role
+    # The sign-in this token belongs to; empty only for work the system does itself.
+    session_id: str = ""
 
 
 class UserOut(BaseModel):
@@ -58,4 +60,12 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_at: datetime
+    # Seconds. Clients should prefer this: their clock may differ from the server's.
+    expires_in: int
     user: UserOut
+
+
+class SessionsRevoked(BaseModel):
+    """Bus message: every backend process drops these sessions at once."""
+
+    session_ids: list[str]

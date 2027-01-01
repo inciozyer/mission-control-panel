@@ -21,6 +21,9 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 - Event log driven by rules: new / lost / reacquired tracks, UAV target detection, hostile proximity alerts with hysteresis
 - Spatial API: tracks within a radius (`ST_DWithin` on geography), per-track position history
 - Login with JWT and Argon2-hashed passwords; roles **operator / commander / admin** ([ADR 0004](docs/adr/0004-authentication-and-mission-workflow.md))
+- Sessions that renew silently and can be ended at once: 10-minute access tokens, rotating refresh
+  tokens in an `HttpOnly` cookie, reuse detection ([ADR 0009](docs/adr/0009-sessions-and-security-audit.md))
+- Security audit log for administrators: sign-ins, failed attempts, role and account changes
 - Mission planning on the map: draw a waypoint route and an operation zone, assign a UAV or unit
 - Approval workflow: draft -> awaiting approval -> approved -> active -> completed, with rejection
   reasons, abort, and the four-eyes principle (nobody approves their own mission)
@@ -103,9 +106,9 @@ Created automatically on first start in development (`SEED_DEMO_USERS=true`):
 |-------------|----------------|-----------------------------------------------------|
 | `operator`  | `operator123`  | View the picture, plan missions, submit them        |
 | `commander` | `commander123` | Everything above + approve / reject / activate / abort |
-| `admin`     | `admin123`     | Everything above + manage users and roles           |
+| `admin`     | `admin123`     | Everything above + manage users and roles, read the security audit |
 
-Try it: plan a mission as `operator`, then open a private window, sign in as `commander`
+Try it: plan a mission as `operator`, then open a private window (tabs of one window share a session), sign in as `commander`
 and approve it; the operator's screen updates live. The demo restricted area *R-1* sits on the
 patrol area of hostile target T-03, so critical alerts appear within the first minutes; press
 **Replay** in the top bar to watch them again.
@@ -153,6 +156,15 @@ run `python scripts/load_test.py --clients 200` in `backend`.
 - On Linux, a backend started by hand needs `uvicorn app.main:app --host 0.0.0.0`, so that the
   Prometheus container can reach it.
 - Stop them with `docker compose --profile monitoring stop prometheus grafana`.
+
+## Sessions and security audit
+
+- The browser renews its access token in the background; the live picture does not reconnect.
+  Lifetimes: `ACCESS_TOKEN_MINUTES`, `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` in `.env.example`.
+- Changing a user's role, access or password signs them out everywhere, including open live
+  connections.
+- Administrators find sign-ins, failed attempts and account changes under the **Audit** tab, or at
+  `GET /api/v1/audit`. Entries are deleted after `AUDIT_RETENTION_DAYS` (90).
 
 ## Public demo deployment
 

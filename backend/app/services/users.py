@@ -1,6 +1,7 @@
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import NamedTuple
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -8,7 +9,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.security import hash_password, verify_password
 from app.models import UserRecord
-from app.schemas.auth import Principal, Role, UserCreate, UserOut, UserUpdate
+from app.schemas.audit import AuditType
+from app.schemas.auth import Role, UserCreate, UserOut, UserUpdate
+from app.services.audit import Actor, add_entry
+from app.services.sessions import revoke_all
 
 logger = logging.getLogger(__name__)
 
@@ -43,26 +47,28 @@ def to_out(record: UserRecord) -> UserOut:
     )
 
 
-def to_principal(user: UserOut) -> Principal:
-    return Principal(
-        user_id=user.id, username=user.username, display_name=user.display_name, role=user.role
-    )
+class LoginResult(NamedTuple):
+    user: UserOut | None
+    # The account that was tried, also when the sign-in failed. None = no such account.
+    account: str | None
 
 
-async def authenticate(db: async_sessionmaker, username: str, password: str) -> UserOut | None:
+async def authenticate(db: async_sessionmaker, username: str, password: str) -> LoginResult:
     async with db() as session:
         record = await session.scalar(
             select(UserRecord).where(UserRecord.username == username.lower())
         )
     if record is None:
         verify_password(password, _DUMMY_HASH)
-        return None
+        return LoginResult(None, None)
     if not verify_password(password, record.password_hash) or not record.is_active:
-        return None
-    return to_out(record)
+        return LoginResult(None, record.username)
+    return LoginResult(to_out(record), record.username)
 
 
-async def create_user(db: async_sessionmaker, data: UserCreate) -> UserOut:
+async def create_user(
+    db: async_sessionmaker, data: UserCreate, actor: Actor | None = None
+) -> UserOut:
     record = UserRecord(
         id=uuid.uuid4().hex,
         username=data.username.lower(),
@@ -75,6 +81,9 @@ async def create_user(db: async_sessionmaker, data: UserCreate) -> UserOut:
     try:
         async with db.begin() as session:
             session.add(record)
+            if actor is not None:
+                detail = f"role {data.role.value}"
+                add_entry(session, AuditType.USER_CREATED, actor, record.username, detail)
     except IntegrityError as exc:
         raise UserExistsError(data.username) from exc
     return to_out(record)
@@ -92,20 +101,42 @@ async def get_user(db: async_sessionmaker, user_id: str) -> UserOut | None:
         return to_out(record) if record else None
 
 
-async def update_user(db: async_sessionmaker, user_id: str, data: UserUpdate) -> UserOut | None:
+class UpdateResult(NamedTuple):
+    user: UserOut
+    revoked_sessions: list[str]
+
+
+async def update_user(
+    db: async_sessionmaker, user_id: str, data: UserUpdate, actor: Actor
+) -> UpdateResult | None:
+    """Apply the change, its audit entries and the end of the user's sessions together."""
     async with db.begin() as session:
-        record = await session.get(UserRecord, user_id)
+        # Locked, so a sign-in or renewal at the same moment cannot slip past the change.
+        record = await session.get(UserRecord, user_id, with_for_update=True)
         if record is None:
             return None
-        if data.display_name is not None:
+        changes: list[tuple[AuditType, str | None]] = []
+        if data.display_name is not None and data.display_name != record.display_name:
             record.display_name = data.display_name
-        if data.role is not None:
+            changes.append((AuditType.USER_RENAMED, f"display name {data.display_name}"))
+        ends_sessions = False
+        if data.role is not None and data.role != record.role:
+            changes.append((AuditType.ROLE_CHANGED, f"{record.role} -> {data.role.value}"))
             record.role = data.role
-        if data.is_active is not None:
+            ends_sessions = True
+        if data.is_active is not None and data.is_active != record.is_active:
+            kind = AuditType.USER_ACTIVATED if data.is_active else AuditType.USER_DEACTIVATED
+            changes.append((kind, None))
             record.is_active = data.is_active
+            ends_sessions = True
         if data.password is not None:
             record.password_hash = hash_password(data.password)
-        return to_out(record)
+            changes.append((AuditType.PASSWORD_CHANGED, None))
+            ends_sessions = True
+        for kind, detail in changes:
+            add_entry(session, kind, actor, record.username, detail)
+        revoked = await revoke_all(session, user_id) if ends_sessions else []
+        return UpdateResult(to_out(record), revoked)
 
 
 async def seed_demo_users(db: async_sessionmaker) -> None:

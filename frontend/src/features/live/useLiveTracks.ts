@@ -13,10 +13,10 @@ import { connectLive, liveUrl } from './liveSocket'
 
 /** Keeps tracks, events, missions and restricted areas in sync with the backend's /ws/live stream. */
 export function useLiveTracks() {
-  const token = useAuthStore((state) => state.token)
+  const userId = useAuthStore((state) => state.user?.id)
 
   useEffect(() => {
-    if (!token) return
+    if (!userId) return
     const { applyMessage, setConnection } = useTrackStore.getState()
     const addEvents = useEventStore.getState().add
     const missions = useMissionStore.getState()
@@ -65,7 +65,7 @@ export function useLiveTracks() {
     }
 
     setConnection('connecting')
-    return connectLive(
+    const connection = connectLive(
       {
         onMessage,
         onOpen: () => {
@@ -73,9 +73,16 @@ export function useLiveTracks() {
           loadHistory()
         },
         onClose: () => setConnection('reconnecting'),
-        onUnauthorized: () => useAuthStore.getState().logout(),
+        onUnauthorized: async () => (await useAuthStore.getState().renew()) !== 'ended',
       },
-      { url: liveUrl(token) },
+      { url: () => liveUrl(useAuthStore.getState().token ?? '') },
     )
-  }, [token])
+    const stopWatching = useAuthStore.subscribe((state, previous) => {
+      if (state.token && state.token !== previous.token) connection.renewToken(state.token)
+    })
+    return () => {
+      stopWatching()
+      connection.close()
+    }
+  }, [userId])
 }

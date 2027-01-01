@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AuditPanel } from './features/audit/AuditPanel'
 import { LoginPage } from './features/auth/LoginPage'
 import { UserBadge } from './features/auth/UserBadge'
 import { useAuthStore } from './features/auth/authStore'
@@ -17,11 +18,20 @@ import { TrackDetails } from './features/tracks/TrackDetails'
 import { TrackList } from './features/tracks/TrackList'
 import { UsersPanel } from './features/users/UsersPanel'
 
-type Tab = 'tracks' | 'missions' | 'areas' | 'users'
+type Tab = 'tracks' | 'missions' | 'areas' | 'users' | 'audit'
 
 export default function App() {
   const user = useAuthStore((state) => state.user)
-  return user ? <Dashboard /> : <LoginPage />
+  const status = useAuthStore((state) => state.status)
+  if (status === 'restoring') {
+    return (
+      <div className="login">
+        <p className="muted">Restoring your session…</p>
+      </div>
+    )
+  }
+  // Another tab may sign in as somebody else; the key then starts a fresh dashboard.
+  return user ? <Dashboard key={user.id} /> : <LoginPage />
 }
 
 function Dashboard() {
@@ -32,7 +42,12 @@ function Dashboard() {
     { id: 'tracks', label: 'Tracks' },
     { id: 'missions', label: 'Missions' },
     { id: 'areas', label: 'Areas' },
-    ...(atLeast(user.role, 'admin') ? [{ id: 'users' as Tab, label: 'Users' }] : []),
+    ...(atLeast(user.role, 'admin')
+      ? [
+          { id: 'users' as Tab, label: 'Users' },
+          { id: 'audit' as Tab, label: 'Audit' },
+        ]
+      : []),
   ]
 
   const openTab = (next: Tab) => {
@@ -80,6 +95,7 @@ function Dashboard() {
             {tab === 'missions' && <MissionsPanel />}
             {tab === 'areas' && <GeofencesPanel />}
             {tab === 'users' && <UsersPanel />}
+            {tab === 'audit' && <AuditPanel />}
           </div>
           <section className="sidebar__events" aria-label="Events">
             <h2>Event log</h2>

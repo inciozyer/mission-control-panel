@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.api.v1 import (
+    audit,
     auth,
     events,
     geofences,
@@ -31,3 +32,4 @@ api_router.include_router(ingest.sensors_router, dependencies=signed_in)
 api_router.include_router(missions.router, dependencies=limited)
 api_router.include_router(geofences.router, dependencies=limited)
 api_router.include_router(users.router, dependencies=limited)
+api_router.include_router(audit.router, dependencies=limited)

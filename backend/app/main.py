@@ -25,7 +25,8 @@ from app.services.event_engine import EventEngine, EventRules
 from app.services.geofences import seed_demo_geofence
 from app.services.ingest import SensorStore
 from app.services.recorder import run_recorder
-from app.services.retention import run_retention
+from app.services.retention import run_housekeeping, run_retention
+from app.services.session_guard import SessionGuard
 from app.services.simulator import Simulator, load_scenario
 from app.services.track_store import TrackStore
 from app.services.track_updater import RecentEvents, keep_recent_events, keep_store_updated
@@ -100,6 +101,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await reset_demo(sessionmaker, bus)
             app.state.bus = bus
             app.state.sessionmaker = sessionmaker
+            app.state.session_guard = SessionGuard(bus, settings.access_token_minutes * 60)
+            if sessionmaker is not None:
+                await app.state.session_guard.load(sessionmaker)
             app.state.track_store = TrackStore()
             app.state.recent_events = RecentEvents()
             app.state.live_hub = LiveHub()
@@ -114,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 keep_store_updated(bus, app.state.track_store, settings.external_track_retention_s),
                 keep_recent_events(bus, app.state.recent_events),
                 app.state.live_hub.run(bus),
+                app.state.session_guard.run(),
                 EventEngine(rules).run(bus),
                 ZoneMonitor(settings.zone_confirm_updates).run(bus, sessionmaker),
             ]
@@ -121,6 +126,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 jobs.append(metrics.watch_event_loop())
             if sessionmaker is not None:
                 jobs.append(run_recorder(bus, sessionmaker))
+                jobs.append(
+                    run_housekeeping(sessionmaker, timedelta(days=settings.audit_retention_days))
+                )
                 if settings.history_retention_hours:
                     keep = timedelta(hours=settings.history_retention_hours)
                     jobs.append(run_retention(sessionmaker, keep))

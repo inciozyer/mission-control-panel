@@ -24,6 +24,7 @@ def api(clean_db: str) -> Iterator[TestClient]:
 
 
 def login(api: TestClient, username: str, password: str) -> dict[str, str]:
+    api.cookies.clear()  # every call is a separate browser
     response = api.post("/api/v1/auth/login", data={"username": username, "password": password})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}

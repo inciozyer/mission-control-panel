@@ -33,7 +33,14 @@ class Settings(BaseSettings):
     jwt_secret: str = DEV_JWT_SECRET
     # Keys external trackers present on /ws/ingest (X-API-Key header or ?key=).
     ingest_api_keys: list[str] = [DEV_INGEST_KEY]
-    jwt_expire_minutes: int = Field(default=8 * 60, gt=0)
+    # Access tokens are short-lived; the browser renews them while its session lasts.
+    access_token_minutes: float = Field(default=10.0, gt=0)
+    # A session ends after this long without a renewal (browser closed) ...
+    session_idle_minutes: float = Field(default=8 * 60, gt=0)
+    # ... and in any case this long after signing in.
+    session_max_hours: float = Field(default=24.0, gt=0)
+    # Delete security audit entries older than this; 0 = keep everything.
+    audit_retention_days: float = Field(default=90.0, ge=0)
     # Create operator / commander / admin demo accounts when the users table is empty.
     seed_demo_users: bool = True
 

@@ -14,6 +14,13 @@ class FakeSocket {
     FakeSocket.instances.push(this)
   }
 
+  readyState: number = WebSocket.OPEN
+  sent: string[] = []
+
+  send(text: string) {
+    this.sent.push(text)
+  }
+
   close() {
     this.closed = true
   }
@@ -33,7 +40,7 @@ describe('connectLive', () => {
 
   it('parses messages and passes them on', () => {
     const onMessage = vi.fn()
-    connectLive({ onMessage }, { url: 'ws://test/ws/live', createSocket })
+    connectLive({ onMessage }, { url: () => 'ws://test/ws/live', createSocket })
 
     FakeSocket.instances[0].onmessage?.({ data: '{"type":"tracks","tracks":[]}' })
 
@@ -44,7 +51,7 @@ describe('connectLive', () => {
     const onClose = vi.fn()
     connectLive(
       { onMessage: vi.fn(), onClose },
-      { url: 'ws://test', createSocket, initialDelayMs: 100, maxDelayMs: 1000 },
+      { url: () => 'ws://test', createSocket, initialDelayMs: 100, maxDelayMs: 1000 },
     )
 
     FakeSocket.instances[0].onclose?.({ code: 1006 })
@@ -67,9 +74,9 @@ describe('connectLive', () => {
   })
 
   it('stops reconnecting once closed by the caller', () => {
-    const stop = connectLive({ onMessage: vi.fn() }, { url: 'ws://test', createSocket })
+    const { close } = connectLive({ onMessage: vi.fn() }, { url: () => 'ws://test', createSocket })
 
-    stop()
+    close()
     FakeSocket.instances[0].onclose?.({ code: 1006 })
     vi.advanceTimersByTime(60_000)
 
@@ -77,16 +84,50 @@ describe('connectLive', () => {
     expect(FakeSocket.instances[0].closed).toBe(true)
   })
 
-  it('stops and reports when the server rejects the token', () => {
-    const onUnauthorized = vi.fn()
+  it('stops when the session has ended', async () => {
+    const onUnauthorized = vi.fn(async () => false)
     const onClose = vi.fn()
-    connectLive({ onMessage: vi.fn(), onUnauthorized, onClose }, { url: 'ws://test', createSocket })
+    connectLive(
+      { onMessage: vi.fn(), onUnauthorized, onClose },
+      { url: () => 'ws://test', createSocket },
+    )
 
     FakeSocket.instances[0].onclose?.({ code: 4401 })
-    vi.advanceTimersByTime(60_000)
+    await vi.advanceTimersByTimeAsync(60_000)
 
     expect(onUnauthorized).toHaveBeenCalledOnce()
     expect(onClose).not.toHaveBeenCalled()
     expect(FakeSocket.instances).toHaveLength(1)
+  })
+
+  it('reconnects with the new token once it has been renewed', async () => {
+    let token = 'old'
+    const onUnauthorized = async () => {
+      token = 'new'
+      return true
+    }
+    connectLive(
+      { onMessage: vi.fn(), onUnauthorized },
+      { url: () => `ws://test?token=${token}`, createSocket },
+    )
+
+    FakeSocket.instances[0].onclose?.({ code: 4401 })
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(FakeSocket.instances.map((s) => s.url)).toEqual([
+      'ws://test?token=old',
+      'ws://test?token=new',
+    ])
+  })
+
+  it('sends a renewed token over the open connection', () => {
+    const { renewToken } = connectLive(
+      { onMessage: vi.fn() },
+      { url: () => 'ws://test', createSocket },
+    )
+
+    renewToken('fresh')
+
+    expect(FakeSocket.instances[0].sent).toEqual(['{"type":"auth","token":"fresh"}'])
   })
 })

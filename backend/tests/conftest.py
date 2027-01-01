@@ -37,7 +37,13 @@ def fast_settings(**overrides: object) -> Settings:
 def token_for(role: Role = Role.OPERATOR, username: str | None = None) -> str:
     """A signed token for tests that do not need a user row in the database."""
     name = username or role.value
-    principal = Principal(user_id=f"id-{name}", username=name, display_name=name, role=role)
+    principal = Principal(
+        user_id=f"id-{name}",
+        username=name,
+        display_name=name,
+        role=role,
+        session_id=f"session-{name}",
+    )
     token, _ = create_access_token(principal, DEV_JWT_SECRET, timedelta(minutes=5))
     return token
 
@@ -105,7 +111,10 @@ def run_db(db_url: str) -> Callable[[DbTest], None]:
             try:
                 async with engine.begin() as conn:
                     await conn.execute(
-                        text("TRUNCATE events, track_positions, tracks, missions, geofences, users")
+                        text(
+                            "TRUNCATE events, track_positions, tracks, missions, geofences, "
+                            "auth_sessions, audit_log, users"
+                        )
                     )
                 await body(create_sessionmaker(engine))
             finally:

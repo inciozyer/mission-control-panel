@@ -4,15 +4,19 @@ export interface LiveSocketHandlers {
   onMessage: (message: LiveMessage) => void
   onOpen?: () => void
   onClose?: () => void
-  /** The server refused the token; reconnecting would not help. */
-  onUnauthorized?: () => void
+  /**
+   * The token expired or the session ended. Resolve to true to reconnect (``url`` is asked
+   * again), or to false when the user has to sign in.
+   */
+  onUnauthorized?: () => Promise<boolean>
 }
 
 /** Close code the backend uses for a missing, invalid or expired token. */
 export const CLOSE_UNAUTHORIZED = 4401
 
 export interface LiveSocketOptions {
-  url: string
+  /** Called for every attempt, so a reconnect uses the newest token. */
+  url: () => string
   /** First reconnect delay; doubles on each failure up to ``maxDelayMs``. */
   initialDelayMs?: number
   maxDelayMs?: number
@@ -27,7 +31,8 @@ export function liveUrl(token: string): string {
 
 /**
  * Connects to the live track stream and reconnects with exponential backoff.
- * Returns a function that closes the connection for good.
+ * ``close`` ends the connection for good; ``renewToken`` keeps it open past the expiry of the
+ * token it was opened with.
  */
 export function connectLive(handlers: LiveSocketHandlers, options: LiveSocketOptions) {
   const {
@@ -42,8 +47,15 @@ export function connectLive(handlers: LiveSocketHandlers, options: LiveSocketOpt
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
 
+  const reconnectLater = () => {
+    if (stopped) return
+    handlers.onClose?.()
+    retryTimer = setTimeout(open, delay)
+    delay = Math.min(delay * 2, maxDelayMs)
+  }
+
   const open = () => {
-    socket = createSocket(url)
+    socket = createSocket(url())
     socket.onopen = () => {
       delay = initialDelayMs
       handlers.onOpen?.()
@@ -58,21 +70,28 @@ export function connectLive(handlers: LiveSocketHandlers, options: LiveSocketOpt
     socket.onclose = (event: CloseEvent) => {
       if (stopped) return
       if (event.code === CLOSE_UNAUTHORIZED) {
-        stopped = true
-        handlers.onUnauthorized?.()
+        void Promise.resolve(handlers.onUnauthorized?.() ?? false).then((again) => {
+          if (again) reconnectLater()
+          else stopped = true
+        })
         return
       }
-      handlers.onClose?.()
-      retryTimer = setTimeout(open, delay)
-      delay = Math.min(delay * 2, maxDelayMs)
+      reconnectLater()
     }
   }
 
   open()
 
-  return () => {
-    stopped = true
-    clearTimeout(retryTimer)
-    socket?.close()
+  return {
+    close: () => {
+      stopped = true
+      clearTimeout(retryTimer)
+      socket?.close()
+    },
+    renewToken: (token: string) => {
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'auth', token }))
+      }
+    },
   }
 }

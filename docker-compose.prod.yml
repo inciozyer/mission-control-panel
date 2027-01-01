@@ -56,6 +56,8 @@ services:
       DEMO_MODE: "true"
       DEMO_RESET_MINUTES: ${DEMO_RESET_MINUTES:-60}
       HISTORY_RETENTION_HOURS: ${HISTORY_RETENTION_HOURS:-6}
+      # Everyone can read the audit log here, so keep it short.
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-1}
       LOGIN_RATE_PER_MINUTE: ${LOGIN_RATE_PER_MINUTE:-10}
       API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-300}
       # Metrics have no login, so the public demo does not serve them.

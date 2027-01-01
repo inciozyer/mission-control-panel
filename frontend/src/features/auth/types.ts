@@ -21,5 +21,7 @@ export interface TokenResponse {
   access_token: string
   token_type: 'bearer'
   expires_at: string
+  /** Seconds until the access token expires. */
+  expires_in: number
   user: User
 }

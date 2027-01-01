@@ -33,10 +33,12 @@ class ClientStats:
     latencies_ms: list[float] = field(default_factory=list)
 
 
-def sign_in(base_url: str, username: str, password: str) -> str:
+def sign_in(base_url: str, username: str, password: str) -> tuple[str, int]:
+    """Returns an access token and the seconds it is valid."""
     body = urllib.parse.urlencode({"username": username, "password": password}).encode()
     with urllib.request.urlopen(f"{base_url}/api/v1/auth/login", data=body, timeout=10) as resp:
-        return json.load(resp)["access_token"]
+        session = json.load(resp)
+    return session["access_token"], session["expires_in"]
 
 
 async def run_client(url: str, stop_at: float, stats: ClientStats) -> None:
@@ -78,7 +80,12 @@ async def main() -> None:
     parser.add_argument("--password", default="operator123")
     args = parser.parse_args()
 
-    token = sign_in(args.base_url, args.username, args.password)
+    token, valid_s = sign_in(args.base_url, args.username, args.password)
+    if args.ramp + args.duration >= valid_s:
+        sys.exit(
+            f"The access token is valid for {valid_s} s, shorter than this test. "
+            "Start the backend with a larger ACCESS_TOKEN_MINUTES."
+        )
     ws_base = args.base_url.replace("http", "ws", 1)
     url = f"{ws_base}/ws/live?token={urllib.parse.quote(token)}"
 

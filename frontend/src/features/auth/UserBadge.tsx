@@ -9,7 +9,7 @@ export function UserBadge() {
     <span className="user-badge">
       <span className="user-badge__name">{user.display_name}</span>
       <span className={`role role--${user.role}`}>{user.role}</span>
-      <button type="button" className="btn btn--ghost btn--small" onClick={logout}>
+      <button type="button" className="btn btn--ghost btn--small" onClick={() => void logout()}>
         Sign out
       </button>
     </span>

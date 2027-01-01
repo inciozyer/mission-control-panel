@@ -1,6 +1,7 @@
 # ADR 0004: Authentication, roles and the mission approval workflow
 
-- Status: accepted
+- Status: accepted; the token lifetime and storage described here were replaced by
+  [ADR 0009](0009-sessions-and-security-audit.md)
 - Date: 2026-12-08
 
 ## Context

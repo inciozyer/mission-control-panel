@@ -56,6 +56,7 @@ def api(clean_db: str) -> Iterator[TestClient]:
 
 
 def login(api: TestClient, username: str) -> dict[str, str]:
+    api.cookies.clear()  # every call is a separate browser
     response = api.post(
         "/api/v1/auth/login", data={"username": username, "password": f"{username}123"}
     )
