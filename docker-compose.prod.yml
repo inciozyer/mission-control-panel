@@ -1,0 +1,97 @@
+# Public demo on one server:
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# Guide: docs/deployment.md
+
+# Own project name, so it never shares containers or the database with the development setup.
+name: mission-control-prod
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  # The database and Redis publish no ports: only the other containers can reach them.
+  db:
+    <<: *defaults
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: mcp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env.prod}
+      POSTGRES_DB: mission_control
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U mcp -d mission_control"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *defaults
+    image: redis:7-alpine
+    # Only carries live messages; nothing needs to be written to disk.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    <<: *defaults
+    build: ./backend
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+asyncpg://mcp:${POSTGRES_PASSWORD}@db:5432/mission_control
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?set it in .env.prod}
+      INGEST_API_KEYS: ${INGEST_API_KEYS:-[]}
+      # The UI and the API share one origin, so no other site needs access.
+      CORS_ORIGINS: "[]"
+      SEED_DEMO_USERS: "true"
+      DEMO_MODE: "true"
+      DEMO_RESET_MINUTES: ${DEMO_RESET_MINUTES:-60}
+      HISTORY_RETENTION_HOURS: ${HISTORY_RETENTION_HOURS:-6}
+      LOGIN_RATE_PER_MINUTE: ${LOGIN_RATE_PER_MINUTE:-10}
+      API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-300}
+      # Trust the visitor address that Caddy reports; nothing else can reach this container.
+      FORWARDED_ALLOW_IPS: "*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    <<: *defaults
+    build:
+      context: ./frontend
+      args:
+        VITE_DEMO_MODE: "true"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

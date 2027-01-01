@@ -45,7 +45,11 @@ export const useAuthStore = create<AuthState>()((set) => ({
     })
     if (!response.ok) {
       throw new Error(
-        response.status === 401 ? 'Incorrect username or password' : 'Login failed, try again',
+        response.status === 401
+          ? 'Incorrect username or password'
+          : response.status === 429
+            ? 'Too many attempts, wait a minute and try again'
+            : 'Login failed, try again',
       )
     }
     const data = (await response.json()) as TokenResponse

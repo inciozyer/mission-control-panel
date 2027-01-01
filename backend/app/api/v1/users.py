@@ -7,6 +7,7 @@ from app.core.auth import Admin
 from app.core.deps import get_sessionmaker
 from app.schemas.auth import UserCreate, UserOut, UserUpdate
 from app.services import users
+from app.services.demo import forbid_in_demo
 
 router = APIRouter(prefix="/users", tags=["users (admin)"])
 
@@ -18,7 +19,12 @@ async def list_users(_: Admin, db: Db) -> list[UserOut]:
     return await users.list_users(db)
 
 
-@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(forbid_in_demo)],
+)
 async def create_user(_: Admin, db: Db, data: UserCreate) -> UserOut:
     try:
         return await users.create_user(db, data)
@@ -26,7 +32,7 @@ async def create_user(_: Admin, db: Db, data: UserCreate) -> UserOut:
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already taken") from exc
 
 
-@router.patch("/{user_id}", response_model=UserOut)
+@router.patch("/{user_id}", response_model=UserOut, dependencies=[Depends(forbid_in_demo)])
 async def update_user(admin: Admin, db: Db, user_id: str, data: UserUpdate) -> UserOut:
     if user_id == admin.user_id and (data.role is not None or data.is_active is False):
         # Prevents an admin from locking everyone (including themselves) out by accident.

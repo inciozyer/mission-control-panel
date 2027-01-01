@@ -37,6 +37,17 @@ class Settings(BaseSettings):
     # Create operator / commander / admin demo accounts when the users table is empty.
     seed_demo_users: bool = True
 
+    # Public demo: the demo accounts are open to everyone, so user management is read-only and
+    # missions / restricted areas made by visitors are cleared every ``demo_reset_minutes``.
+    demo_mode: bool = False
+    demo_reset_minutes: float = Field(default=60.0, gt=0)
+
+    # Requests per minute and client address; 0 = no limit.
+    login_rate_per_minute: int = Field(default=0, ge=0)
+    api_rate_per_minute: int = Field(default=0, ge=0)
+    # Delete recorded positions and events older than this; 0 = keep everything.
+    history_retention_hours: float = Field(default=0.0, ge=0)
+
     track_lost_after_s: float = Field(default=10.0, gt=0)
     detection_range_m: float = Field(default=2_000.0, gt=0)
     proximity_alert_m: float = Field(default=1_500.0, gt=0)

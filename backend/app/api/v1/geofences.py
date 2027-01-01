@@ -6,8 +6,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.bus import GEOFENCES_TOPIC
 from app.core.auth import Commander, CurrentUser
 from app.core.deps import get_sessionmaker
+from app.models import GeofenceRecord
 from app.schemas.geofence import Geofence, GeofenceChange, GeofenceIn, GeofenceUpdate
 from app.services import geofences
+from app.services.demo import MAX_GEOFENCES, demo_capacity
 
 router = APIRouter(prefix="/geofences", tags=["geofences"])
 
@@ -26,7 +28,12 @@ async def list_geofences(_: CurrentUser, db: Db) -> list[Geofence]:
     return await geofences.list_geofences(db)
 
 
-@router.post("", response_model=Geofence, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=Geofence,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(demo_capacity(GeofenceRecord, MAX_GEOFENCES))],
+)
 async def create_geofence(request: Request, user: Commander, db: Db, data: GeofenceIn) -> Geofence:
     geofence = await geofences.create_geofence(db, data, user.user_id)
     await _announce(request, "upsert", geofence)

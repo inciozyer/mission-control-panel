@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.bus import EVENTS_TOPIC, MISSIONS_TOPIC
 from app.core.auth import CurrentUser
 from app.core.deps import get_sessionmaker
+from app.models import MissionRecord
 from app.schemas.auth import Principal
 from app.schemas.event import Event
 from app.schemas.mission import (
@@ -18,6 +19,7 @@ from app.schemas.mission import (
     MissionStatus,
 )
 from app.services import missions
+from app.services.demo import MAX_MISSIONS, demo_capacity
 from app.services.mission_rules import (
     MissionRuleError,
     allowed_actions,
@@ -90,7 +92,12 @@ async def list_missions(
     return [_view(m, user) for m in await missions.list_missions(db, status_)]
 
 
-@router.post("", response_model=MissionView, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=MissionView,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(demo_capacity(MissionRecord, MAX_MISSIONS))],
+)
 async def create_mission(
     request: Request, user: CurrentUser, db: Db, data: MissionIn
 ) -> MissionView:

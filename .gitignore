@@ -13,6 +13,9 @@ dist/
 
 # Environment
 .env
+.env.*
+!.env.example
+!.env.prod.example
 
 # Editors and OS
 .vscode/*

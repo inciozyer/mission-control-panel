@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react'
+import { DEMO_MODE } from '../../config'
 import { useAuthStore } from './authStore'
 
 const DEMO_ACCOUNTS = [
@@ -7,24 +8,36 @@ const DEMO_ACCOUNTS = [
   { username: 'admin', password: 'admin123', label: 'Admin' },
 ]
 
-export function LoginPage({ showDemoAccounts = import.meta.env.DEV }: { showDemoAccounts?: boolean }) {
+interface LoginPageProps {
+  showDemoAccounts?: boolean
+  publicDemo?: boolean
+}
+
+export function LoginPage({
+  publicDemo = DEMO_MODE,
+  showDemoAccounts = publicDemo || import.meta.env.DEV,
+}: LoginPageProps) {
   const login = useAuthStore((state) => state.login)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const signIn = async (name: string, secret: string) => {
     setBusy(true)
     setError(null)
     try {
-      await login(username.trim(), password)
+      await login(name, secret)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed')
     } finally {
       setBusy(false)
     }
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void signIn(username.trim(), password)
   }
 
   return (
@@ -61,22 +74,30 @@ export function LoginPage({ showDemoAccounts = import.meta.env.DEV }: { showDemo
         </button>
         {showDemoAccounts && (
           <div className="login__demo">
-            <p className="muted">Demo accounts (development only):</p>
+            <p className="muted">
+              {publicDemo
+                ? 'Public demo with simulated data. Pick a role to sign in:'
+                : 'Demo accounts (development only):'}
+            </p>
             <div className="login__demo-buttons">
               {DEMO_ACCOUNTS.map((account) => (
                 <button
                   key={account.username}
                   type="button"
                   className="btn btn--ghost"
-                  onClick={() => {
-                    setUsername(account.username)
-                    setPassword(account.password)
-                  }}
+                  disabled={busy}
+                  onClick={() => void signIn(account.username, account.password)}
                 >
                   {account.label}
                 </button>
               ))}
             </div>
+            {publicDemo && (
+              <p className="muted">
+                Missions and areas you draw are visible to other visitors and are cleared
+                regularly, so please do not enter personal information.
+              </p>
+            )}
           </div>
         )}
       </form>

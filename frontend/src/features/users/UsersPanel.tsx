@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { apiFetch } from '../../api/http'
+import { DEMO_MODE } from '../../config'
 import { useAuthStore } from '../auth/authStore'
 import { ROLE_ORDER, type Role, type User } from '../auth/types'
 
@@ -11,7 +12,7 @@ const usersApi = {
     apiFetch<User>(`/api/v1/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
 }
 
-export function UsersPanel() {
+export function UsersPanel({ readOnly = DEMO_MODE }: { readOnly?: boolean }) {
   const me = useAuthStore((state) => state.user)
   const [users, setUsers] = useState<User[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +39,7 @@ export function UsersPanel() {
   return (
     <div className="users">
       <h2>Users</h2>
+      {readOnly && <p className="muted">User management is read-only in the public demo.</p>}
       <table className="users__table">
         <thead>
           <tr>
@@ -59,7 +61,7 @@ export function UsersPanel() {
                   <select
                     aria-label={`Role of ${user.username}`}
                     value={user.role}
-                    disabled={self}
+                    disabled={self || readOnly}
                     onChange={(e) => change(user, { role: e.target.value as Role })}
                   >
                     {ROLE_ORDER.map((role) => (
@@ -74,7 +76,7 @@ export function UsersPanel() {
                     type="checkbox"
                     aria-label={`${user.username} active`}
                     checked={user.is_active}
-                    disabled={self}
+                    disabled={self || readOnly}
                     onChange={(e) => change(user, { is_active: e.target.checked })}
                   />
                 </td>
@@ -88,7 +90,9 @@ export function UsersPanel() {
           {error}
         </p>
       )}
-      <NewUserForm onCreated={(user) => setUsers((current) => [...current, user])} />
+      {!readOnly && (
+        <NewUserForm onCreated={(user) => setUsers((current) => [...current, user])} />
+      )}
     </div>
   )
 }

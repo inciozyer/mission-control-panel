@@ -4,6 +4,7 @@ import logging
 import random
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import timedelta
 from typing import Any
 
 from fastapi import FastAPI
@@ -16,12 +17,15 @@ from app.bus import InMemoryBus, MessageBus
 from app.bus.redis import RedisBus
 from app.core import log_redaction
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import RateLimiter
 from app.core.security import DEV_INGEST_KEY, DEV_JWT_SECRET
 from app.db.session import create_engine, create_sessionmaker
+from app.services.demo import reset_demo, run_demo_reset
 from app.services.event_engine import EventEngine, EventRules
 from app.services.geofences import seed_demo_geofence
 from app.services.ingest import SensorStore
 from app.services.recorder import run_recorder
+from app.services.retention import run_retention
 from app.services.simulator import Simulator, load_scenario
 from app.services.track_store import TrackStore
 from app.services.track_updater import RecentEvents, keep_recent_events, keep_store_updated
@@ -74,6 +78,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         raise RuntimeError("Set JWT_SECRET to a long random value outside development")
     if settings.environment != "development" and DEV_INGEST_KEY in settings.ingest_api_keys:
         raise RuntimeError("Set INGEST_API_KEYS to your own keys outside development")
+    if settings.environment != "development" and settings.seed_demo_users != settings.demo_mode:
+        raise RuntimeError(
+            "Demo accounts have published passwords. Outside development set SEED_DEMO_USERS "
+            "and DEMO_MODE both to true (public demo) or both to false"
+        )
+    if settings.demo_mode and not settings.persistence_enabled:
+        raise RuntimeError("DEMO_MODE needs PERSISTENCE_ENABLED=true")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -85,6 +96,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if sessionmaker is not None and settings.seed_demo_users:
                 await seed_demo_users(sessionmaker)
                 await seed_demo_geofence(sessionmaker)
+            if sessionmaker is not None and settings.demo_mode:
+                await reset_demo(sessionmaker, bus)
             app.state.bus = bus
             app.state.sessionmaker = sessionmaker
             app.state.track_store = TrackStore()
@@ -106,6 +119,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ]
             if sessionmaker is not None:
                 jobs.append(run_recorder(bus, sessionmaker))
+                if settings.history_retention_hours:
+                    keep = timedelta(hours=settings.history_retention_hours)
+                    jobs.append(run_retention(sessionmaker, keep))
+                if settings.demo_mode:
+                    jobs.append(run_demo_reset(sessionmaker, bus, settings.demo_reset_minutes * 60))
             if settings.simulator_enabled:
                 simulator = Simulator(
                     load_scenario(settings.simulator_scenario),
@@ -128,6 +146,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     log_redaction.install()
     app = FastAPI(title=settings.app_name, version="0.6.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.login_limiter = RateLimiter(settings.login_rate_per_minute)
+    app.state.api_limiter = RateLimiter(settings.api_rate_per_minute)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

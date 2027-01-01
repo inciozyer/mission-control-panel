@@ -2,11 +2,13 @@
 
 [English](README.md) | **Türkçe**
 
+[![CI](https://github.com/inciozyer/mission-control-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/inciozyer/mission-control-panel/actions/workflows/ci.yml)
+
 Birlikleri, İHA'ları ve tespit edilen hedefleri gerçek zamanlı izlemek için harita tabanlı bir
 komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile geliştirildi.
 
-> **Durum:** Planlanan tüm fazlar tamamlandı; YOLO + Kalman drone izleyicisinden gelen canlı
-> izler dahil. Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
+> **Durum:** Planlanan tüm fazlar tamamlandı; [YOLO + Kalman drone
+> izleyicisinden](https://github.com/inciozyer/drone-nesne-takibi) gelen canlı izler dahil. Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
 
 ![Canlı demo](docs/images/demo.gif)
 
@@ -39,7 +41,7 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 - Playwright ile uçtan uca test (iki tarayıcı: planla, onaya gönder, canlı güncellemeyi gör) ve
   1.000 eşzamanlı WebSocket istemcisiyle yük testi ([sonuçlar](docs/load-test.md))
 
-- Gerçek sensör girişi: YOLO + Kalman tabanlı drone video izleyicisi izlerini `/ws/ingest`
+- Gerçek sensör girişi: [YOLO + Kalman tabanlı drone video izleyicim](https://github.com/inciozyer/drone-nesne-takibi) izlerini `/ws/ingest`
   adresine gönderir (API anahtarı, her paket onaylanır). Küçük bir Python SDK'sı görüntüdeki
   kutuları kameranın konumuna göre enlem/boylama çevirir; kameranın gördüğü alan haritada
   gösterilir ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
@@ -48,12 +50,30 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 ![Geçmişi oynatma](docs/images/replay.png)
 ![Drone kamerasından gelen izler](docs/images/camera-tracks.png)
 
+## Mimari
+
+```mermaid
+flowchart LR
+    SIM["Simülatör<br/>İHA, birlik, hedef"] --> BUS
+    CAM["Drone kamera izleyicisi<br/>YOLO + Kalman + SDK"] -- "/ws/ingest" --> BUS
+    BUS{{"MessageBus<br/>Redis Pub/Sub"}}
+    BUS <--> RULES["Olay motoru ve<br/>bölge takibi"]
+    BUS --> REC["Kayıt servisi"] --> DB[("PostgreSQL<br/>+ PostGIS")]
+    BUS --> HUB["Canlı yayın (hub)"] -- "WebSocket /ws/live" --> UI["React + Leaflet"]
+    UI -- "REST /api/v1" --> API["FastAPI<br/>giriş, görevler, replay"] --> DB
+    API --> BUS
+```
+
+Üreticiler ve tüketiciler yalnızca veri yoluyla konuşur; bu yüzden gerçek izler de simülasyon
+izleriyle aynı kurallardan, kayıttan ve replay'den geçer. Tasarım gerekçeleri
+[ADR](docs/adr/) belgelerindedir.
+
 ## Hızlı başlangıç
 
 Gereken: Docker Desktop (ya da Compose ile Docker Engine).
 
 ```bash
-git clone <repo-adresi> mission-control-panel
+git clone https://github.com/inciozyer/mission-control-panel.git
 cd mission-control-panel
 cp .env.example .env
 docker compose up --build
@@ -111,14 +131,20 @@ npm install
 npm run dev
 ```
 
+## Herkese açık demo kurulumu
+
+`docker-compose.prod.yml`, derlenmiş arayüzü otomatik HTTPS ile Caddy arkasında çalıştırır. Demo
+modunda kullanıcı yönetimi salt okunurdur, ziyaretçilerin planları saatte bir temizlenir ve istek
+sayısı sınırlıdır. Adımlar: [docs/deployment.md](docs/deployment.md), gerekçeler:
+[ADR 0007](docs/adr/0007-public-demo.md).
+
 ## Proje yapısı
 
 ```text
-backend/     FastAPI servisi (REST + WebSocket)
+backend/     FastAPI servisi (REST + WebSocket) ve senaryo simülatörü
 frontend/    React + Vite + Leaflet arayüzü
-simulator/   Sentetik birlik / İHA / hedef üreteci
 sdk/python/  c2-client: GeoProjector ve dış izleyiciler için gönderici
-docs/        Mimari notlar, ADR'ler, görseller
+docs/        ADR'ler, kurulum rehberi, yük testi, görseller
 ```
 
 ## Testler
@@ -144,7 +170,7 @@ Sonuçlar ve testin bulduğu hata: [docs/load-test.md](docs/load-test.md).
 ## Yol haritası
 
 Proje küçük ve her biri çalışır durumda teslim edilen fazlarla geliştirildi. Her faz geçen
-testlerle ve bir git etiketiyle kapanır.
+testlerle kapandı; sürümler `v0.5.0` (faz 0-4) ve `v0.6.0` (faz 5) olarak etiketlidir.
 
 | Faz | Durum | Kazandırdıkları |
 |-----|-------|-----------------|

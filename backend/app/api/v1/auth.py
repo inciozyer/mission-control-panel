@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.auth import CurrentUser
 from app.core.deps import get_sessionmaker
+from app.core.rate_limit import limit_login
 from app.core.security import create_access_token
 from app.schemas.auth import TokenResponse, UserOut
 from app.services import users
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 Db = Annotated[async_sessionmaker, Depends(get_sessionmaker)]
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(limit_login)])
 async def login(
     request: Request, db: Db, form: Annotated[OAuth2PasswordRequestForm, Depends()]
 ) -> TokenResponse:

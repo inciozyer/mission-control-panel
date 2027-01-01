@@ -1,0 +1,38 @@
+# Serves the compiled UI and forwards the API and WebSockets to the backend.
+# SITE_ADDRESS is a domain (Caddy then gets and renews the HTTPS certificate by itself)
+# or ":80" for plain HTTP, for example to try the production build on your own computer.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# OpenStreetMap refuses tile requests without a referrer, so do not use no-referrer.
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	@backend path /api/* /ws/* /docs /docs/* /openapi.json
+	handle @backend {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle /assets/* {
+		root * /srv
+		# File names contain a content hash, so they never change.
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control no-cache
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+		try_files {path} /index.html
+		file_server
+	}
+}

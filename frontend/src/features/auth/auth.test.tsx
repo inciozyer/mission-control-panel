@@ -28,14 +28,13 @@ describe('auth', () => {
     vi.restoreAllMocks()
   })
 
-  it('logs in with the form and keeps the session', async () => {
+  it('logs in with a demo account and keeps the session', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify(tokenResponse)))
     render(<LoginPage showDemoAccounts />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Commander' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await vi.waitFor(() => expect(useAuthStore.getState().user?.role).toBe('commander'))
     const [, init] = fetchMock.mock.calls[0]
@@ -53,6 +52,19 @@ describe('auth', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect username or password')
     expect(useAuthStore.getState().user).toBeNull()
+  })
+
+  it('tells visitors of the public demo what happens to their input', () => {
+    render(<LoginPage publicDemo />)
+
+    expect(screen.getByText(/Public demo with simulated data/)).toBeInTheDocument()
+    expect(screen.getByText(/visible to other visitors/)).toBeInTheDocument()
+  })
+
+  it('hides the demo accounts when they are not offered', () => {
+    render(<LoginPage publicDemo={false} showDemoAccounts={false} />)
+
+    expect(screen.queryByRole('button', { name: 'Commander' })).toBeNull()
   })
 
   it('sends the token with API calls and signs out on 401', async () => {

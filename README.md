@@ -2,10 +2,13 @@
 
 **English** | [Türkçe](README.tr.md)
 
+[![CI](https://github.com/inciozyer/mission-control-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/inciozyer/mission-control-panel/actions/workflows/ci.yml)
+
 Real-time, map-based command & control dashboard for tracking units, UAVs and detected
 targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 
-> **Status:** All planned phases complete, including live tracks from a YOLO + Kalman drone tracker. See the [roadmap](#roadmap).
+> **Status:** All planned phases complete, including live tracks from a
+> [YOLO + Kalman drone tracker](https://github.com/inciozyer/drone-nesne-takibi). See the [roadmap](#roadmap).
 
 ![Live demo](docs/images/demo.gif)
 
@@ -30,7 +33,7 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 - Tested end to end with Playwright (two browsers: plan, review, live update) and load tested
   with 1,000 concurrent WebSocket clients ([results](docs/load-test.md))
 
-- Real sensor input: a YOLO + Kalman drone video tracker streams its tracks to `/ws/ingest`
+- Real sensor input: my [YOLO + Kalman drone video tracker](https://github.com/inciozyer/drone-nesne-takibi) streams its tracks to `/ws/ingest`
   (API key, acknowledged batches); a small Python SDK projects image boxes to latitude/longitude
   from the camera pose and shows the camera footprint on the map ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
 
@@ -38,12 +41,29 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 ![Replay](docs/images/replay.png)
 ![Tracks from a drone camera](docs/images/camera-tracks.png)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    SIM["Simulator<br/>UAVs, units, targets"] --> BUS
+    CAM["Drone camera tracker<br/>YOLO + Kalman + SDK"] -- "/ws/ingest" --> BUS
+    BUS{{"MessageBus<br/>Redis Pub/Sub"}}
+    BUS <--> RULES["Event engine and<br/>zone monitor"]
+    BUS --> REC["Recorder"] --> DB[("PostgreSQL<br/>+ PostGIS")]
+    BUS --> HUB["Live hub"] -- "WebSocket /ws/live" --> UI["React + Leaflet"]
+    UI -- "REST /api/v1" --> API["FastAPI<br/>auth, missions, replay"] --> DB
+    API --> BUS
+```
+
+Every producer and consumer talks only to the bus, so real tracks pass through the same rules,
+recording and replay as simulated ones. The reasons behind the design are in the [ADRs](docs/adr/).
+
 ## Quick start
 
 Requirements: Docker Desktop (or Docker Engine with Compose).
 
 ```bash
-git clone <repo-url> mission-control-panel
+git clone https://github.com/inciozyer/mission-control-panel.git
 cd mission-control-panel
 cp .env.example .env
 docker compose up --build
@@ -110,14 +130,20 @@ npm run dev
 No Docker at hand? `BUS_BACKEND=memory PERSISTENCE_ENABLED=false uvicorn app.main:app` runs
 everything in memory (no history endpoints).
 
+## Public demo deployment
+
+`docker-compose.prod.yml` runs the compiled UI behind Caddy with automatic HTTPS. In demo mode
+user management is read-only, visitors' plans are cleared every hour and requests are
+rate-limited. Steps: [docs/deployment.md](docs/deployment.md), reasons:
+[ADR 0007](docs/adr/0007-public-demo.md).
+
 ## Project structure
 
 ```text
-backend/     FastAPI service (REST + WebSocket)
+backend/     FastAPI service (REST + WebSocket), including the scenario simulator
 frontend/    React + Vite + Leaflet UI
-simulator/   Synthetic unit / UAV / target generator
 sdk/python/  c2-client: GeoProjector + sender for external trackers
-docs/        Architecture notes, ADRs, images
+docs/        ADRs, deployment guide, load test, images
 ```
 
 ## Testing
@@ -142,8 +168,8 @@ Results and the bug it found: [docs/load-test.md](docs/load-test.md).
 
 ## Roadmap
 
-The project was built in small, shippable phases. Each phase ends with passing tests and a
-git tag.
+The project was built in small, shippable phases. Each phase ended with passing tests;
+releases are tagged `v0.5.0` (phases 0 to 4) and `v0.6.0` (phase 5).
 
 | Phase | Status | What it delivers |
 |-------|--------|------------------|
