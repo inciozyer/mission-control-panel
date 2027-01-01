@@ -7,8 +7,9 @@
 Birlikleri, İHA'ları ve tespit edilen hedefleri gerçek zamanlı izlemek için harita tabanlı bir
 komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile geliştirildi.
 
-> **Durum:** Planlanan tüm fazlar tamamlandı; [YOLO + Kalman drone
-> izleyicisinden](https://github.com/inciozyer/drone-nesne-takibi) gelen canlı izler dahil. Ayrıntılar için [yol haritasına](#yol-haritası) bakın.
+> **Durum:** `v0.7.0`. [YOLO + Kalman drone izleyicisinden](https://github.com/inciozyer/drone-nesne-takibi)
+> gelen canlı izler dahil, planlanan tüm fazlar tamamlandı. Bu sürümle izleme panosu, yenilenebilir
+> oturumlar, güvenlik denetim kaydı ve üretim kurulumu eklendi. Ayrıntılar: [yol haritası](#yol-haritası).
 
 ![Canlı demo](docs/images/demo.gif)
 
@@ -44,7 +45,6 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
   ([ADR 0005](docs/adr/0005-area-rules-replay-and-live-fan-out.md))
 - Playwright ile uçtan uca test (iki tarayıcı: planla, onaya gönder, canlı güncellemeyi gör) ve
   1.000 eşzamanlı WebSocket istemcisiyle yük testi ([sonuçlar](docs/load-test.md))
-
 - Gerçek sensör girişi: [YOLO + Kalman tabanlı drone video izleyicim](https://github.com/inciozyer/drone-nesne-takibi) izlerini `/ws/ingest`
   adresine gönderir (API anahtarı, her paket onaylanır). Küçük bir Python SDK'sı görüntüdeki
   kutuları kameranın konumuna göre enlem/boylama çevirir; kameranın gördüğü alan haritada
@@ -55,6 +55,7 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
 ![Yasak bölge uyarısı](docs/images/geofence-alert.png)
 ![Geçmişi oynatma](docs/images/replay.png)
 ![Drone kamerasından gelen izler](docs/images/camera-tracks.png)
+![Komutanın bir görevi incelemesi](docs/images/mission-approval.png)
 
 ## Mimari
 
@@ -169,6 +170,8 @@ için `backend` klasöründe `python scripts/load_test.py --clients 200` çalı�
 - Yöneticiler girişleri, hatalı denemeleri ve hesap değişikliklerini **Audit** sekmesinde ya da
   `GET /api/v1/audit` adresinde görür. Kayıtlar `AUDIT_RETENTION_DAYS` (90) gün sonra silinir.
 
+![Güvenlik denetim kaydı](docs/images/audit-log.png)
+
 ## Herkese açık demo kurulumu
 
 `docker-compose.prod.yml`, derlenmiş arayüzü otomatik HTTPS ile Caddy arkasında çalıştırır. Demo
@@ -209,7 +212,7 @@ Sonuçlar ve testin bulduğu hata: [docs/load-test.md](docs/load-test.md).
 ## Yol haritası
 
 Proje küçük ve her biri çalışır durumda teslim edilen fazlarla geliştirildi. Her faz geçen
-testlerle kapandı; sürümler `v0.5.0` (faz 0-4) ve `v0.6.0` (faz 5) olarak etiketlidir.
+testlerle kapandı; sürümler `v0.5.0` (faz 0-4), `v0.6.0` (faz 5) ve `v0.7.0` (faz 6) olarak etiketlidir.
 
 | Faz | Durum | Kazandırdıkları |
 |-----|-------|-----------------|
@@ -219,6 +222,7 @@ testlerle kapandı; sürümler `v0.5.0` (faz 0-4) ve `v0.6.0` (faz 5) olarak eti
 | 3. MVP: kullanıcılar ve görevler | Tamamlandı | Argon2 ile JWT girişi, operatör / komutan / yönetici rolleri, haritada görev planlama, dört göz ilkeli onay akışı, yönetici paneli |
 | 4. Geçmişi oynatma ve bölge uyarıları | Tamamlandı | Yasak bölgeler ve görev bölgesi uyarıları, kayıtlı durumun yeniden oynatılması, Playwright uçtan uca testleri, WebSocket yük testi (1.000 istemci) |
 | 5. Gerçek izleyici entegrasyonu | Tamamlandı | YOLO + Kalman tabanlı drone izleyiciden gelen canlı izlerin sürümlü mesaj şemasıyla alınması; görüntüdeki tespitlerin harita koordinatına çevrilmesi |
+| 6. İşletim ve güvenlik | Tamamlandı | Demo modlu üretim Docker kurulumu, Prometheus metrikleri ve Grafana panosu, anında sonlandırılabilen yenilenebilir oturumlar, güvenlik denetim kaydı |
 
 Tasarım kararları [ADR](docs/adr/) olarak kayıt altındadır.
 

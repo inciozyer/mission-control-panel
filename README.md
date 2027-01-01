@@ -7,8 +7,9 @@
 Real-time, map-based command & control dashboard for tracking units, UAVs and detected
 targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 
-> **Status:** All planned phases complete, including live tracks from a
-> [YOLO + Kalman drone tracker](https://github.com/inciozyer/drone-nesne-takibi). See the [roadmap](#roadmap).
+> **Status:** `v0.7.0`. All planned phases are complete, including live tracks from a
+> [YOLO + Kalman drone tracker](https://github.com/inciozyer/drone-nesne-takibi); this release adds
+> monitoring, renewable sessions, a security audit log and a production setup. See the [roadmap](#roadmap).
 
 ![Live demo](docs/images/demo.gif)
 
@@ -35,7 +36,6 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
   event log following the playback time ([ADR 0005](docs/adr/0005-area-rules-replay-and-live-fan-out.md))
 - Tested end to end with Playwright (two browsers: plan, review, live update) and load tested
   with 1,000 concurrent WebSocket clients ([results](docs/load-test.md))
-
 - Real sensor input: my [YOLO + Kalman drone video tracker](https://github.com/inciozyer/drone-nesne-takibi) streams its tracks to `/ws/ingest`
   (API key, acknowledged batches); a small Python SDK projects image boxes to latitude/longitude
   from the camera pose and shows the camera footprint on the map ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
@@ -45,6 +45,7 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 ![Restricted area alert](docs/images/geofence-alert.png)
 ![Replay](docs/images/replay.png)
 ![Tracks from a drone camera](docs/images/camera-tracks.png)
+![Commander reviewing a mission](docs/images/mission-approval.png)
 
 ## Architecture
 
@@ -166,6 +167,8 @@ run `python scripts/load_test.py --clients 200` in `backend`.
 - Administrators find sign-ins, failed attempts and account changes under the **Audit** tab, or at
   `GET /api/v1/audit`. Entries are deleted after `AUDIT_RETENTION_DAYS` (90).
 
+![Security audit log](docs/images/audit-log.png)
+
 ## Public demo deployment
 
 `docker-compose.prod.yml` runs the compiled UI behind Caddy with automatic HTTPS. In demo mode
@@ -206,7 +209,7 @@ Results and the bug it found: [docs/load-test.md](docs/load-test.md).
 ## Roadmap
 
 The project was built in small, shippable phases. Each phase ended with passing tests;
-releases are tagged `v0.5.0` (phases 0 to 4) and `v0.6.0` (phase 5).
+releases are tagged `v0.5.0` (phases 0 to 4), `v0.6.0` (phase 5) and `v0.7.0` (phase 6).
 
 | Phase | Status | What it delivers |
 |-------|--------|------------------|
@@ -216,6 +219,7 @@ releases are tagged `v0.5.0` (phases 0 to 4) and `v0.6.0` (phase 5).
 | 3. MVP: users and missions | Done | JWT login with Argon2, roles operator / commander / admin, mission planning on the map, approval workflow with the four-eyes principle, admin panel |
 | 4. Replay and area alerts | Done | Restricted areas (geofences) and mission zone alerts, replay of the recorded picture, Playwright end-to-end tests, WebSocket load test (1,000 clients) |
 | 5. Real tracker integration | Done | Ingest live tracks from a YOLO + Kalman drone tracker through the versioned message schema, converting image detections to map coordinates |
+| 6. Operations and security | Done | Production Docker setup with demo mode, Prometheus metrics and a Grafana dashboard, renewable sessions with immediate sign-out, security audit log |
 
 Design decisions are recorded as [ADRs](docs/adr/).
 

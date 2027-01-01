@@ -18,8 +18,8 @@ python -m c2_client.demo          # synthetic camera feed, no YOLO needed
 from c2_client import C2Client, CameraPose, Detection, GeoProjector, TrackMapper
 
 pose = CameraPose(
-    lat=39.905,
-    lon=32.835,
+    lat=39.9355,
+    lon=32.847,
     height_m=300,
     heading_deg=45,
     pitch_deg=50,

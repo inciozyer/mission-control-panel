@@ -154,7 +154,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                         await task
 
     log_redaction.install()
-    app = FastAPI(title=settings.app_name, version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version="0.7.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.login_limiter = RateLimiter(settings.login_rate_per_minute)
     app.state.api_limiter = RateLimiter(settings.api_rate_per_minute)

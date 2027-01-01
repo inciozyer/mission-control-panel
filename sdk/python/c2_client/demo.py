@@ -2,7 +2,7 @@
 
     python -m c2_client.demo --seconds 120
 
-A "drone camera" hovers south of Ankara city centre looking north-east; three objects move
+A "drone camera" hovers near Gençlik Park in central Ankara looking north-east; three objects move
 across its image. Their pixel boxes go through the same GeoProjector and TrackMapper as a real
 tracker's output would.
 """
@@ -37,7 +37,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
     pose = CameraPose(
-        lat=39.905, lon=32.835, height_m=300, heading_deg=45, pitch_deg=50, hfov_deg=70
+        lat=39.9355, lon=32.847, height_m=300, heading_deg=45, pitch_deg=50, hfov_deg=70
     )
     projector = GeoProjector(pose)
     mapper = TrackMapper(projector)
