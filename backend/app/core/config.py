@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # Delete recorded positions and events older than this; 0 = keep everything.
     history_retention_hours: float = Field(default=0.0, ge=0)
 
+    # Serve Prometheus metrics on /metrics, without a login. Off in docker-compose.prod.yml.
+    metrics_enabled: bool = True
+
     track_lost_after_s: float = Field(default=10.0, gt=0)
     detection_range_m: float = Field(default=2_000.0, gt=0)
     proximity_alert_m: float = Field(default=1_500.0, gt=0)

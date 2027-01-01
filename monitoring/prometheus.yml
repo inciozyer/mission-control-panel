@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: backend
+    static_configs:
+      # Port 8000 of your computer: works for the backend container and for a backend
+      # started by hand with uvicorn.
+      - targets: ["host.docker.internal:8000"]
+        labels:
+          instance: backend

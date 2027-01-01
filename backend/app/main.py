@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.api.v1 import api_router
 from app.bus import InMemoryBus, MessageBus
 from app.bus.redis import RedisBus
-from app.core import log_redaction
+from app.core import log_redaction, metrics
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import RateLimiter
 from app.core.security import DEV_INGEST_KEY, DEV_JWT_SECRET
@@ -117,6 +117,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 EventEngine(rules).run(bus),
                 ZoneMonitor(settings.zone_confirm_updates).run(bus, sessionmaker),
             ]
+            if settings.metrics_enabled:
+                jobs.append(metrics.watch_event_loop())
             if sessionmaker is not None:
                 jobs.append(run_recorder(bus, sessionmaker))
                 if settings.history_retention_hours:
@@ -155,6 +157,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    if settings.metrics_enabled:
+        # Added last, so it is outermost and also times the other middleware.
+        app.add_middleware(metrics.HttpMetricsMiddleware)
+        app.include_router(metrics.router)
     app.include_router(api_router)
     app.include_router(ws_router)
     app.include_router(ingest_ws_router)

@@ -45,6 +45,8 @@ komuta-kontrol (C2) paneli. FastAPI, PostgreSQL/PostGIS, WebSocket ve React ile 
   adresine gönderir (API anahtarı, her paket onaylanır). Küçük bir Python SDK'sı görüntüdeki
   kutuları kameranın konumuna göre enlem/boylama çevirir; kameranın gördüğü alan haritada
   gösterilir ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
+- İzlenebilirlik: iletim gecikmesi, bağlantılar, mesaj hızı ve veritabanı yazmaları için Prometheus
+  metrikleri ve hazır Grafana panosu ([ADR 0008](docs/adr/0008-metrics.md))
 
 ![Yasak bölge uyarısı](docs/images/geofence-alert.png)
 ![Geçmişi oynatma](docs/images/replay.png)
@@ -62,6 +64,7 @@ flowchart LR
     BUS --> HUB["Canlı yayın (hub)"] -- "WebSocket /ws/live" --> UI["React + Leaflet"]
     UI -- "REST /api/v1" --> API["FastAPI<br/>giriş, görevler, replay"] --> DB
     API --> BUS
+    API -. "/metrics" .-> PROM["Prometheus"] --> GRAF["Grafana"]
 ```
 
 Üreticiler ve tüketiciler yalnızca veri yoluyla konuşur; bu yüzden gerçek izler de simülasyon
@@ -131,6 +134,28 @@ npm install
 npm run dev
 ```
 
+## İzleme ekranı (isteğe bağlı)
+
+Backend açıkken (Docker'da ya da elle başlatılmış) Prometheus ve Grafana'yı başlatın:
+
+```bash
+docker compose --profile monitoring up -d prometheus grafana
+```
+
+http://localhost:3000 adresini açın; pano kendiliğinden gelir, giriş gerekmez. Yük altında görmek
+için `backend` klasöründe `python scripts/load_test.py --clients 200` çalıştırın.
+
+![Yük testi sırasında Grafana panosu](docs/images/monitoring.png)
+
+- Ana ölçü **iletim gecikmesidir**: simülatörün güncellemeyi ürettiği an ile güncellemenin istemcinin
+  WebSocket'ine yazıldığı an arasındaki süre. Dış izleyicilerden gelen izler, saatleri farklı
+  olabileceği için hesaba katılmaz.
+- İki araca da yalnızca kendi bilgisayarınızdan ulaşılır. Canlı kurulum bunları başlatmaz ve
+  `/metrics` adresini sunmaz.
+- Linux'ta elle başlatılan backend için `uvicorn app.main:app --host 0.0.0.0` gerekir; aksi halde
+  Prometheus konteyneri backend'e ulaşamaz.
+- Durdurmak için: `docker compose --profile monitoring stop prometheus grafana`.
+
 ## Herkese açık demo kurulumu
 
 `docker-compose.prod.yml`, derlenmiş arayüzü otomatik HTTPS ile Caddy arkasında çalıştırır. Demo
@@ -144,6 +169,7 @@ sayısı sınırlıdır. Adımlar: [docs/deployment.md](docs/deployment.md), ger
 backend/     FastAPI servisi (REST + WebSocket) ve senaryo simülatörü
 frontend/    React + Vite + Leaflet arayüzü
 sdk/python/  c2-client: GeoProjector ve dış izleyiciler için gönderici
+monitoring/  Prometheus ayarı ve Grafana panosu
 docs/        ADR'ler, kurulum rehberi, yük testi, görseller
 ```
 

@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.bus import EVENTS_TOPIC, TRACKS_TOPIC, MessageBus
+from app.core.metrics import DB_WRITE_DURATION, DB_WRITE_FAILURES
 from app.models import EventRecord, TrackPosition, TrackRecord
 from app.models.track import SRID
 from app.schemas.event import Event
@@ -98,16 +99,20 @@ async def run_recorder(bus: MessageBus, sessionmaker: async_sessionmaker) -> Non
         async for batch in bus.subscribe(TRACKS_TOPIC):
             if isinstance(batch, TrackBatch):
                 try:
-                    await save_tracks(sessionmaker, batch.tracks)
+                    with DB_WRITE_DURATION.labels("tracks").time():
+                        await save_tracks(sessionmaker, batch.tracks)
                 except Exception:
+                    DB_WRITE_FAILURES.labels("tracks").inc()
                     logger.exception("Could not save %d tracks", len(batch.tracks))
 
     async def events() -> None:
         async for event in bus.subscribe(EVENTS_TOPIC):
             if isinstance(event, Event):
                 try:
-                    await save_event(sessionmaker, event)
+                    with DB_WRITE_DURATION.labels("event").time():
+                        await save_event(sessionmaker, event)
                 except Exception:
+                    DB_WRITE_FAILURES.labels("event").inc()
                     logger.exception("Could not save event %s", event.id)
 
     await asyncio.gather(tracks(), events())

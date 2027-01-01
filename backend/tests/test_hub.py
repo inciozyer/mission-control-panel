@@ -26,8 +26,8 @@ def test_every_client_gets_each_message_once_serialised() -> None:
 
         for queue in clients:
             first, second = queue.get_nowait(), queue.get_nowait()
-            assert '"type":"tracks"' in first
-            assert '"type":"event"' in second
+            assert '"type":"tracks"' in first.text
+            assert '"type":"event"' in second.text
         runner.cancel()
 
     asyncio.run(scenario())
@@ -39,9 +39,9 @@ def test_slow_client_drops_oldest_messages_and_others_are_unaffected() -> None:
     for i in range(3):
         hub.broadcast(f"m{i}")
         if i < 2:
-            assert fast.get_nowait() == f"m{i}"
+            assert fast.get_nowait().text == f"m{i}"
 
-    assert [slow.get_nowait(), slow.get_nowait()] == ["m1", "m2"]
+    assert [slow.get_nowait().text, slow.get_nowait().text] == ["m1", "m2"]
     assert hub.dropped == 1
     hub.disconnect(slow)
     assert hub.client_count == 1

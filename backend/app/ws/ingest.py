@@ -4,6 +4,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
 from app.core.ingest_auth import key_is_valid
+from app.core.metrics import INGEST_CONNECTIONS
 from app.schemas.ingest import IngestAck, IngestBatch
 from app.services.ingest import publish_batch
 from app.ws.live import CLOSE_UNAUTHORIZED
@@ -29,6 +30,7 @@ async def ingest(websocket: WebSocket, key: str = "") -> None:
     bus = websocket.app.state.bus
     sensors = websocket.app.state.sensor_store
     source = None
+    INGEST_CONNECTIONS.inc()
     try:
         while True:
             raw = await websocket.receive_text()
@@ -45,3 +47,5 @@ async def ingest(websocket: WebSocket, key: str = "") -> None:
             await websocket.send_text(IngestAck(accepted=accepted).model_dump_json())
     except WebSocketDisconnect:
         logger.info("Ingest source disconnected: %s", source)
+    finally:
+        INGEST_CONNECTIONS.dec()

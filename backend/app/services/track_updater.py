@@ -1,9 +1,10 @@
-from collections import deque
+from collections import Counter, deque
 from datetime import UTC, datetime, timedelta
 
 from app.bus import EVENTS_TOPIC, TRACKS_TOPIC, MessageBus
+from app.core.metrics import TRACKS
 from app.schemas.event import Event
-from app.schemas.track import TrackBatch
+from app.schemas.track import TrackBatch, TrackKind
 from app.services.track_store import TrackStore
 
 
@@ -35,6 +36,9 @@ async def keep_store_updated(
         if isinstance(message, TrackBatch):
             store.upsert_many(message.tracks)
             store.prune_external(datetime.now(UTC) - timedelta(seconds=external_retention_s))
+            counts = Counter(track.kind for track in store.all())
+            for kind in TrackKind:
+                TRACKS.labels(kind.value).set(counts[kind])
 
 
 async def keep_recent_events(bus: MessageBus, recent: RecentEvents) -> None:

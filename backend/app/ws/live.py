@@ -1,10 +1,12 @@
 import asyncio
 import contextlib
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.deps import get_track_store
+from app.core.metrics import LIVE_LATENCY, LIVE_SENT
 from app.core.security import InvalidTokenError, decode_access_token
 from app.schemas.track import TrackSnapshot
 from app.ws.hub import LiveHub
@@ -39,8 +41,14 @@ async def live(websocket: WebSocket, token: str = "") -> None:
     async def send() -> None:
         snapshot = TrackSnapshot(tracks=get_track_store(websocket).all())
         await websocket.send_text(snapshot.model_dump_json())
+        LIVE_SENT.inc()
         while True:
-            await websocket.send_text(await queue.get())
+            message = await queue.get()
+            await websocket.send_text(message.text)
+            LIVE_SENT.inc()
+            if message.created_at is not None:
+                latency = (datetime.now(UTC) - message.created_at).total_seconds()
+                LIVE_LATENCY.observe(max(0.0, latency))
 
     sender = asyncio.create_task(send())
     try:

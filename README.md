@@ -36,6 +36,8 @@ targets. Built with FastAPI, PostgreSQL/PostGIS, WebSocket and React.
 - Real sensor input: my [YOLO + Kalman drone video tracker](https://github.com/inciozyer/drone-nesne-takibi) streams its tracks to `/ws/ingest`
   (API key, acknowledged batches); a small Python SDK projects image boxes to latitude/longitude
   from the camera pose and shows the camera footprint on the map ([ADR 0006](docs/adr/0006-external-tracker-ingest.md), [SDK](sdk/python/README.md))
+- Observability: Prometheus metrics for delivery latency, connections, message rates and database
+  writes, with a ready-made Grafana dashboard ([ADR 0008](docs/adr/0008-metrics.md))
 
 ![Restricted area alert](docs/images/geofence-alert.png)
 ![Replay](docs/images/replay.png)
@@ -53,6 +55,7 @@ flowchart LR
     BUS --> HUB["Live hub"] -- "WebSocket /ws/live" --> UI["React + Leaflet"]
     UI -- "REST /api/v1" --> API["FastAPI<br/>auth, missions, replay"] --> DB
     API --> BUS
+    API -. "/metrics" .-> PROM["Prometheus"] --> GRAF["Grafana"]
 ```
 
 Every producer and consumer talks only to the bus, so real tracks pass through the same rules,
@@ -130,6 +133,27 @@ npm run dev
 No Docker at hand? `BUS_BACKEND=memory PERSISTENCE_ENABLED=false uvicorn app.main:app` runs
 everything in memory (no history endpoints).
 
+## Monitoring (optional)
+
+With the backend running (in Docker or by hand), start Prometheus and Grafana:
+
+```bash
+docker compose --profile monitoring up -d prometheus grafana
+```
+
+Open http://localhost:3000; the dashboard loads by itself and needs no login. To see it under load,
+run `python scripts/load_test.py --clients 200` in `backend`.
+
+![Grafana dashboard during a load test](docs/images/monitoring.png)
+
+- The main figure is **delivery latency**: simulator tick to the moment an update is written to a
+  client's WebSocket. Tracks from external trackers are left out, because their clocks may differ.
+- Both tools are reachable only from your own computer. The production setup neither starts them
+  nor serves `/metrics`.
+- On Linux, a backend started by hand needs `uvicorn app.main:app --host 0.0.0.0`, so that the
+  Prometheus container can reach it.
+- Stop them with `docker compose --profile monitoring stop prometheus grafana`.
+
 ## Public demo deployment
 
 `docker-compose.prod.yml` runs the compiled UI behind Caddy with automatic HTTPS. In demo mode
@@ -143,6 +167,7 @@ rate-limited. Steps: [docs/deployment.md](docs/deployment.md), reasons:
 backend/     FastAPI service (REST + WebSocket), including the scenario simulator
 frontend/    React + Vite + Leaflet UI
 sdk/python/  c2-client: GeoProjector + sender for external trackers
+monitoring/  Prometheus configuration and Grafana dashboard
 docs/        ADRs, deployment guide, load test, images
 ```
 

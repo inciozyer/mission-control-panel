@@ -58,6 +58,8 @@ services:
       HISTORY_RETENTION_HOURS: ${HISTORY_RETENTION_HOURS:-6}
       LOGIN_RATE_PER_MINUTE: ${LOGIN_RATE_PER_MINUTE:-10}
       API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-300}
+      # Metrics have no login, so the public demo does not serve them.
+      METRICS_ENABLED: "false"
       # Trust the visitor address that Caddy reports; nothing else can reach this container.
       FORWARDED_ALLOW_IPS: "*"
     healthcheck:

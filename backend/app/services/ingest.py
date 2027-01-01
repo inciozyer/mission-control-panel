@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 from app.bus import SENSORS_TOPIC, TRACKS_TOPIC, MessageBus
+from app.core.metrics import INGEST_TRACKS
 from app.schemas.ingest import IngestBatch, SensorInfo, SensorMessage
 from app.schemas.track import Track, TrackBatch
 
@@ -38,4 +39,5 @@ async def publish_batch(bus: MessageBus, sensors: SensorStore, batch: IngestBatc
     tracks = [namespaced(track, batch.source) for track in batch.tracks]
     if tracks:
         await bus.publish(TRACKS_TOPIC, TrackBatch(tracks=tracks))
+        INGEST_TRACKS.inc(len(tracks))
     return len(tracks)
